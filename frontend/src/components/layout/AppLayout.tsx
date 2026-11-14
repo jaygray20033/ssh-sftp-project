@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Server, Settings, LogOut } from 'lucide-react'
+import { FolderOpen, LayoutDashboard, Server, Settings, LogOut } from 'lucide-react'
 import { useAuthStore } from '@stores/authStore'
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
   { to: '/hosts', label: 'Hosts', icon: <Server size={18} /> },
+  { to: '/files', label: 'Files', icon: <FolderOpen size={18} /> },
   { to: '/settings', label: 'Cài đặt', icon: <Settings size={18} /> }
 ]
 

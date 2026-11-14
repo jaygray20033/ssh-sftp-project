@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Plus, Server, ArrowRight, Loader2 } from 'lucide-react'
+import { Plus, Server, ArrowRight, FolderOpen, Loader2 } from 'lucide-react'
 import { useAuthStore } from '@stores/authStore'
 import { useHosts } from '@pages/hosts/hooks'
 
@@ -100,6 +100,15 @@ export default function DashboardPage() {
                 <span className='text-xs font-mono truncate' style={{ color: 'var(--color-muted)' }}>
                   {h.username}@{h.hostname}:{h.port}
                 </span>
+                <button
+                  type='button'
+                  onClick={() => navigate(`/files/${h.id}`)}
+                  className='flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer'
+                  style={{ background: 'var(--cta)' }}
+                >
+                  <FolderOpen size={13} />
+                  SFTP
+                </button>
               </div>
             ))}
           </div>

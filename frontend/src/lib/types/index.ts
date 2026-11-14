@@ -142,3 +142,33 @@ export interface PaginatedHosts {
   offset: number
   total_count?: number
 }
+
+export type TestHostCode = 'OK' | 'AUTH_FAILED' | 'TIMEOUT' | 'REFUSED' | 'HOST_KEY_CHANGED' | 'HOST_KEY_UNVERIFIED'
+
+export interface TestHostResult {
+  ok: boolean
+  code: TestHostCode
+  fingerprint: string | null
+  latencyMs: number
+  message?: string
+}
+
+// ─── SFTP ────────────────────────────────────────────────────────────────────
+
+export type SftpEntryType = 'directory' | 'file' | 'symlink' | 'other'
+
+export interface SftpEntry {
+  name: string
+  path: string
+  type: SftpEntryType
+  size: number
+  mtime: number
+  mode: number
+  permissions: string
+}
+
+export interface SftpListResponse {
+  cwd: string
+  homeDir: string
+  entries: SftpEntry[]
+}

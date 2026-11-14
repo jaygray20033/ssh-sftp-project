@@ -1,9 +1,12 @@
-import { KeyRound, Lock, Pencil, Trash2, Terminal } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { FolderOpen, KeyRound, Loader2, Lock, Pencil, ShieldCheck, Terminal, Trash2 } from 'lucide-react'
 import type { Host } from '@lib/types'
 import { useHosts } from '../hooks'
 
 export function HostCard({ host }: { host: Host }) {
-  const { openEditModal, openDeleteDialog } = useHosts()
+  const navigate = useNavigate()
+  const { openEditModal, openDeleteDialog, testHostConnection, testingHostId, setSelectedTag } = useHosts()
+  const isTesting = testingHostId === host.id
 
   return (
     <div
@@ -34,32 +37,49 @@ export function HostCard({ host }: { host: Host }) {
               {host.authType === 'private_key' ? 'Private key' : 'Mật khẩu'}
             </span>
             {host.tags.map((tag) => (
-              <span
+              <button
                 key={tag}
-                className='text-xs font-medium px-2 py-0.5 rounded-lg'
+                type='button'
+                onClick={() => setSelectedTag(tag)}
+                className='text-xs font-medium px-2 py-0.5 rounded-lg cursor-pointer hover:opacity-80'
                 style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)' }}
               >
-                {tag}
-              </span>
+                #{tag}
+              </button>
             ))}
           </div>
           <p className='text-xs mt-1 truncate font-mono' style={{ color: 'var(--color-muted)' }}>
             {host.username}@{host.hostname}:{host.port}
           </p>
-          <p className='text-xs mt-0.5' style={{ color: 'var(--color-muted)' }}>
+          <p className='text-xs mt-0.5 truncate font-mono' style={{ color: 'var(--color-muted)' }}>
             {host.hostKeyFingerprint ? `Host key: ${host.hostKeyFingerprint}` : 'Chưa xác thực host key'}
           </p>
         </div>
       </div>
 
-      <div className='flex items-center gap-2 shrink-0'>
+      <div className='flex items-center gap-2 flex-wrap shrink-0'>
         <button
-          disabled
-          title='Sắp có: terminal (task B06 / F04)'
-          className='px-3 py-2 rounded-xl text-xs font-bold text-white opacity-50 cursor-not-allowed'
-          style={{ background: 'var(--cta)' }}
+          type='button'
+          onClick={() => navigate(`/files/${host.id}`)}
+          className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer transition-all duration-200 btn-primary'
+          style={{ background: 'var(--cta)', boxShadow: 'var(--clay-shadow-btn)' }}
         >
-          Kết nối
+          <FolderOpen size={14} />
+          Files (SFTP)
+        </button>
+        <button
+          type='button'
+          onClick={() => testHostConnection(host)}
+          disabled={isTesting}
+          className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all duration-200'
+          style={{
+            background: 'var(--color-bg)',
+            border: '1.5px solid var(--color-border)',
+            color: 'var(--color-text)'
+          }}
+        >
+          {isTesting ? <Loader2 size={14} className='animate-spin' /> : <ShieldCheck size={14} />}
+          Kiểm tra
         </button>
         <button
           onClick={() => openEditModal(host)}
