@@ -68,58 +68,58 @@ Tuần 3: B08, F06, I03. Tuần 4: B09–B12, F07, I05–I08.
 ## B — Backend
 
 ### B01 (P0) Dịch vụ mã hóa credential
-- [ ] Biến môi trường `ENCRYPTION_KEY` (base64 của đúng 32 byte): khai báo trong `env.ts` (zod: giải mã base64, kiểm tra độ dài 32) và `.env.example`.
-- [ ] `src/common/services/crypto.service.ts`: `encrypt(plain: string): string` và `decrypt(payload: string): string`,
+- [x] Biến môi trường `ENCRYPTION_KEY` (base64 của đúng 32 byte): khai báo trong `env.ts` (zod: giải mã base64, kiểm tra độ dài 32) và `.env.example`.
+- [x] `src/common/services/crypto.service.ts`: `encrypt(plain: string): string` và `decrypt(payload: string): string`,
       AES-256-GCM, IV 12 byte ngẫu nhiên mỗi lần, định dạng lưu `v1:<iv_b64>:<tag_b64>:<cipher_b64>`; xuất ở `common/services/index.ts`.
-- [ ] `decrypt` ném lỗi rõ ràng khi sai khóa, sai định dạng, hoặc dữ liệu bị sửa (auth tag không khớp).
-- [ ] Unit test (`crypto.service.test.ts`): round-trip, hai lần mã hóa cùng input ra kết quả khác nhau, sửa 1 byte thì decrypt thất bại, sai khóa thất bại, chuỗi unicode/tiếng Việt.
+- [x] `decrypt` ném lỗi rõ ràng khi sai khóa, sai định dạng, hoặc dữ liệu bị sửa (auth tag không khớp).
+- [x] Unit test (`crypto.service.test.ts`): round-trip, hai lần mã hóa cùng input ra kết quả khác nhau, sửa 1 byte thì decrypt thất bại, sai khóa thất bại, chuỗi unicode/tiếng Việt.
 - **Nghiệm thu:** test qua; không có log nào in ra plaintext hoặc khóa.
 
 ### B02 (P0) Entity `Host` và migration
-- [ ] `src/databases/entities/host.entity.ts` (kế thừa `BaseEntity`, bảng `hosts`):
+- [x] `src/databases/entities/host.entity.ts` (kế thừa `BaseEntity`, bảng `hosts`):
       `name` varchar(100), `hostname` varchar(255), `port` int mặc định 22, `username` varchar(100),
       `authType` enum `password | private_key`, `encryptedSecret` text, `encryptedPassphrase` text nullable,
       `hostKeyFingerprint` varchar(100) nullable (dạng `SHA256:...`), `tags` simple-array nullable,
       `lastConnectedAt` timestamp nullable, `userId` uuid + quan hệ `ManyToOne(User, onDelete CASCADE)`.
-- [ ] Ràng buộc unique `(userId, name)`; index theo `userId`.
-- [ ] Hằng số `AuthType` trong `src/common/constants/host.constant.ts`, theo kiểu `monitor.constant.ts`.
-- [ ] Đăng ký entity trong data source; sinh migration `AddHostsTable` bằng `pnpm migration:generate`, kiểm tra tay file sinh ra.
+- [x] Ràng buộc unique `(userId, name)`; index theo `userId`.
+- [x] Hằng số `AuthType` trong `src/common/constants/host.constant.ts`, theo kiểu `monitor.constant.ts`.
+- [x] Đăng ký entity trong data source; sinh migration `AddHostsTable` bằng `pnpm migration:generate`, kiểm tra tay file sinh ra.
 - **Nghiệm thu:** `pnpm migration:run` tạo bảng; `pnpm migration:revert` hoàn tác sạch.
 
 ### B03 (P0) Module `hosts` (CRUD)
-- [ ] `src/modules/hosts/`: route, controller, service, repository, `dto/` (zod) theo mẫu `monitor`.
-- [ ] DTO tạo: `name` (1–100), `hostname` (hostname hoặc IP hợp lệ), `port` (1–65535), `username`, `authType`,
+- [x] `src/modules/hosts/`: route, controller, service, repository, `dto/` (zod) theo mẫu `monitor`.
+- [x] DTO tạo: `name` (1–100), `hostname` (hostname hoặc IP hợp lệ), `port` (1–65535), `username`, `authType`,
       `secret` (password hoặc nội dung private key PEM, tối đa 16KB), `passphrase` tùy chọn, `tags` (≤10 tag, mỗi tag ≤30 ký tự).
       DTO sửa: tất cả tùy chọn; không gửi `secret` thì giữ nguyên bản cũ.
-- [ ] Service mã hóa `secret`/`passphrase` bằng CryptoService trước khi lưu.
-- [ ] Response chỉ gồm: id, name, hostname, port, username, authType, tags, `hasSecret`, `hasPassphrase`,
+- [x] Service mã hóa `secret`/`passphrase` bằng CryptoService trước khi lưu.
+- [x] Response chỉ gồm: id, name, hostname, port, username, authType, tags, `hasSecret`, `hasPassphrase`,
       `hostKeyFingerprint`, `lastConnectedAt`, createdAt, updatedAt. **Tuyệt đối không có secret.**
-- [ ] Endpoints: `GET /hosts` (phân trang, `search`, `tag`), `GET /hosts/:id`, `POST /hosts`, `PATCH /hosts/:id`, `DELETE /hosts/:id`.
+- [x] Endpoints: `GET /hosts` (phân trang, `search`, `tag`), `GET /hosts/:id`, `POST /hosts`, `PATCH /hosts/:id`, `DELETE /hosts/:id`.
       Mọi truy vấn lọc theo `req.user!.id`; host của người khác trả 404.
-- [ ] Mount `/hosts` trong `modules/index.ts` (sau authenticate); đăng ký schema OpenAPI giống cách module monitor đã làm trong `src/docs`.
-- [ ] Test: tạo/sửa/xóa, user B không đọc/sửa/xóa được host của user A, response không chứa field secret.
+- [x] Mount `/hosts` trong `modules/index.ts` (sau authenticate); đăng ký schema OpenAPI giống cách module monitor đã làm trong `src/docs`.
+- [x] Test: tạo/sửa/xóa, user B không đọc/sửa/xóa được host của user A, response không chứa field secret.
 - **Nghiệm thu:** thao tác được qua Swagger; kiểm tra DB thấy `encrypted_secret` bắt đầu bằng `v1:`.
 
 ### B04 (P0) Chặn kết nối nguy hiểm (SSRF guard) và validate đích
-- [ ] Biến `ALLOW_PRIVATE_HOSTS` (mặc định `false`) và `ALLOWED_HOSTS` (danh sách phân tách dấu phẩy, tùy chọn) trong `env.ts` + `.env.example`.
-- [ ] `src/common/utils/network-guard.ts`: `assertHostAllowed(hostname)` — resolve DNS (cả A/AAAA), từ chối loopback,
+- [x] Biến `ALLOW_PRIVATE_HOSTS` (mặc định `false`) và `ALLOWED_HOSTS` (danh sách phân tách dấu phẩy, tùy chọn) trong `env.ts` + `.env.example`.
+- [x] `src/common/utils/network-guard.ts`: `assertHostAllowed(hostname)` — resolve DNS (cả A/AAAA), từ chối loopback,
       private (10/8, 172.16/12, 192.168/16), link-local (169.254/16, đặc biệt 169.254.169.254), `fc00::/7`, `::1`, `0.0.0.0`
       khi `ALLOW_PRIVATE_HOSTS=false`; nếu `ALLOWED_HOSTS` có giá trị thì chỉ cho phép host trong danh sách.
-- [ ] Gọi guard khi tạo/sửa host và **ngay trước mỗi lần kết nối** (chống DNS rebinding: dùng IP đã resolve để kết nối).
-- [ ] Unit test các dải IP trên, IPv6, hostname phân giải ra IP nội bộ.
-- [ ] README/docs ghi rõ: self-host trong LAN thì đặt `ALLOW_PRIVATE_HOSTS=true`; `docker-compose.dev.yml` bật biến này.
+- [x] Gọi guard khi tạo/sửa host và **ngay trước mỗi lần kết nối** (chống DNS rebinding: dùng IP đã resolve để kết nối).
+- [x] Unit test các dải IP trên, IPv6, hostname phân giải ra IP nội bộ.
+- [x] README/docs ghi rõ: self-host trong LAN thì đặt `ALLOW_PRIVATE_HOSTS=true`; `docker-compose.dev.yml` bật biến này.
 - **Nghiệm thu:** tạo host `127.0.0.1` bị từ chối khi `false`, được phép khi `true`.
 
 ### B05 (P0) SSH service và kiểm tra kết nối
-- [ ] `pnpm add ssh2` và `pnpm add -D @types/ssh2`. `src/modules/hosts/ssh.service.ts` bọc `ssh2.Client`.
-- [ ] `connect(host)`: giải mã secret tại chỗ, `readyTimeout` 10 giây, `keepaliveInterval` 15 giây, hỗ trợ password và private key (+ passphrase).
-- [ ] `hostVerifier`: tính fingerprint `SHA256:<base64 không padding>` của host key.
+- [x] `pnpm add ssh2` và `pnpm add -D @types/ssh2`. `src/modules/hosts/ssh.service.ts` bọc `ssh2.Client`.
+- [x] `connect(host)`: giải mã secret tại chỗ, `readyTimeout` 10 giây, `keepaliveInterval` 15 giây, hỗ trợ password và private key (+ passphrase).
+- [x] `hostVerifier`: tính fingerprint `SHA256:<base64 không padding>` của host key.
       Nếu host đã lưu fingerprint → phải khớp, khác thì từ chối với mã lỗi `HOST_KEY_CHANGED`.
       Nếu chưa lưu → trả `HOST_KEY_UNVERIFIED` kèm fingerprint để client xác nhận (xem B06).
-- [ ] `POST /hosts/:id/test`: kết nối thử, chạy exec `echo ok`, trả `{ ok, fingerprint, latencyMs }` hoặc lỗi đã phân loại
+- [x] `POST /hosts/:id/test`: kết nối thử, chạy exec `echo ok`, trả `{ ok, fingerprint, latencyMs }` hoặc lỗi đã phân loại
       (`AUTH_FAILED`, `TIMEOUT`, `REFUSED`, `HOST_KEY_CHANGED`, `HOST_KEY_UNVERIFIED`); rate limit riêng (ví dụ 10/phút/user).
-- [ ] `POST /hosts/:id/trust-host-key` nhận `{ fingerprint }`, lưu vào `hostKeyFingerprint` (chỉ khi khớp fingerprint vừa thấy gần nhất; hoặc bắt buộc test trước).
-- [ ] Không log secret/passphrase; lỗi trả về không chứa nội dung nhạy cảm.
+- [x] `POST /hosts/:id/trust-host-key` nhận `{ fingerprint }`, lưu vào `hostKeyFingerprint` (chỉ khi khớp fingerprint vừa thấy gần nhất; hoặc bắt buộc test trước).
+- [x] Không log secret/passphrase; lỗi trả về không chứa nội dung nhạy cảm.
 - **Nghiệm thu:** test được với sshd trong `docker-compose.dev.yml` (sai mật khẩu, đúng mật khẩu, đổi fingerprint → báo `HOST_KEY_CHANGED`).
 
 ### B06 (P0) Terminal gateway (WebSocket)
@@ -148,15 +148,15 @@ Tuần 3: B08, F06, I03. Tuần 4: B09–B12, F07, I05–I08.
 - **Nghiệm thu:** mở/đóng 2 phiên thì `GET /sessions` thấy 2 bản ghi có thời lượng đúng.
 
 ### B08 (P0 → làm sau tuần 2) Module SFTP
-- [ ] `src/modules/sftp/`, mount dưới `/hosts/:id/sftp` (kiểm tra sở hữu host như B03; dùng `ssh.service` + `client.sftp()`).
-- [ ] Endpoints: `GET .../list?path=` (trả tên, loại, kích thước, mtime, quyền; thư mục trước, sắp xếp theo tên),
+- [x] `src/modules/sftp/`, mount dưới `/hosts/:id/sftp` (kiểm tra sở hữu host như B03; dùng `ssh.service` + `client.sftp()`).
+- [x] Endpoints: `GET .../list?path=` (trả tên, loại, kích thước, mtime, quyền; thư mục trước, sắp xếp theo tên),
       `GET .../download?path=` (stream, `Content-Disposition`), `POST .../upload?path=` (multipart, giới hạn `SFTP_MAX_UPLOAD_MB` mặc định 100,
       ghi tạm rồi stream lên SFTP, luôn xóa file tạm), `PATCH .../rename` `{from,to}`, `DELETE .../?path=&recursive=`, `POST .../mkdir`.
-- [ ] Chuẩn hóa đường dẫn POSIX: từ chối chuỗi chứa byte NUL; dùng `path.posix.normalize`; đường dẫn tương đối tính từ home của user SSH.
-- [ ] Từ chối nếu host chưa có `hostKeyFingerprint` (báo `HOST_KEY_UNVERIFIED`, hướng dẫn kết nối terminal hoặc test trước).
-- [ ] Đóng kết nối SSH sau mỗi request, hoặc cache ngắn (≤60 giây) theo `(userId, hostId)` và đóng khi idle.
-- [ ] Lỗi map rõ: `ENOENT` → 404, `EACCES` → 403, còn lại 502; không lộ stack trace.
-- [ ] Test util chuẩn hóa đường dẫn; thử tay với sshd dev (upload/download file ≥ 20MB đúng checksum).
+- [x] Chuẩn hóa đường dẫn POSIX: từ chối chuỗi chứa byte NUL; dùng `path.posix.normalize`; đường dẫn tương đối tính từ home của user SSH.
+- [x] Từ chối nếu host chưa có `hostKeyFingerprint` (báo `HOST_KEY_UNVERIFIED`, hướng dẫn kết nối terminal hoặc test trước).
+- [x] Đóng kết nối SSH sau mỗi request, hoặc cache ngắn (≤60 giây) theo `(userId, hostId)` và đóng khi idle.
+- [x] Lỗi map rõ: `ENOENT` → 404, `EACCES` → 403, còn lại 502; không lộ stack trace.
+- [x] Test util chuẩn hóa đường dẫn; thử tay với sshd dev (upload/download file ≥ 20MB đúng checksum).
 - **Nghiệm thu:** toàn bộ thao tác chạy được qua Swagger/curl; checksum file tải về khớp.
 
 ### B09 (P1) Sức khỏe host (tái sử dụng module monitor)
@@ -186,24 +186,24 @@ Tuần 3: B08, F06, I03. Tuần 4: B09–B12, F07, I05–I08.
 ## F — Frontend
 
 ### F01 (P0) Điều hướng và khung trang
-- [ ] `AppLayout` nav: Dashboard, **Hosts**, **Terminal**, **Files**, Cài đặt (bỏ Storage, Monitors tùy B09).
-- [ ] `App.tsx`: thêm route `/hosts`, `/terminal`, `/files/:hostId`, bọc `ProtectedRoute` + `AppLayout` như các trang hiện có; xóa `pages/storage` và
+- [x] `AppLayout` nav: Dashboard, **Hosts**, **Terminal**, **Files**, Cài đặt (bỏ Storage, Monitors tùy B09).
+- [x] `App.tsx`: thêm route `/hosts`, `/terminal`, `/files/:hostId`, bọc `ProtectedRoute` + `AppLayout` như các trang hiện có; xóa `pages/storage` và
       `storage.service.ts` sau khi F06 tái dùng xong (hoặc xóa luôn nếu chưa cần, rồi dựng mới ở F06).
-- [ ] Trang `Dashboard`: số host, số phiên gần đây, nút "Kết nối nhanh" (dùng dữ liệu thật từ API, không dữ liệu giả).
+- [x] Trang `Dashboard`: số host, số phiên gần đây, nút "Kết nối nhanh" (dùng dữ liệu thật từ API, không dữ liệu giả).
 - **Nghiệm thu:** `pnpm build` sạch; điều hướng giữa các trang không lỗi console.
 
 ### F02 (P0) Kiểu dữ liệu và service
-- [ ] `lib/types`: `Host`, `CreateHostRequest`, `UpdateHostRequest`, `TestHostResult`, `SessionLog`, `SftpEntry`.
-- [ ] `lib/services/hosts.service.ts` (list/get/create/update/delete/test/trustHostKey), `terminal.service.ts` (`createTicket(hostId)`),
+- [x] `lib/types`: `Host`, `CreateHostRequest`, `UpdateHostRequest`, `TestHostResult`, `SessionLog`, `SftpEntry`.
+- [x] `lib/services/hosts.service.ts` (list/get/create/update/delete/test/trustHostKey), `terminal.service.ts` (`createTicket(hostId)`),
       `sessions.service.ts`, `sftp.service.ts` (sau B08); theo đúng mẫu `monitors.service.ts`.
 
 ### F03 (P0) Trang Hosts
-- [ ] `pages/hosts/` theo mẫu `pages/monitors/`: `store.ts`, `hooks.ts`, `index.tsx`, `components/HostCard`, `HostModal`, `DeleteDialog`.
-- [ ] `HostModal` (react-hook-form + zod): name, hostname, port, username, authType (radio), secret (input password hoặc textarea cho private key
+- [x] `pages/hosts/` theo mẫu `pages/monitors/`: `store.ts`, `hooks.ts`, `index.tsx`, `components/HostCard`, `HostModal`, `DeleteDialog`.
+- [x] `HostModal` (react-hook-form + zod): name, hostname, port, username, authType (radio), secret (input password hoặc textarea cho private key
       + nút chọn file `.pem`), passphrase (chỉ khi key), tags. Khi sửa: trường secret để trống nghĩa là giữ nguyên.
-- [ ] `HostCard`: tên, `user@host:port`, tags, trạng thái, nút **Kết nối**, **Files**, **Kiểm tra**, **Sửa**, **Xóa**.
-- [ ] Tìm kiếm và lọc theo tag; trạng thái trống/đang tải/lỗi rõ ràng; xác nhận trước khi xóa.
-- [ ] Nút **Kiểm tra** gọi `/hosts/:id/test`; hiển thị fingerprint mới và hộp thoại "Tin tưởng host này?" → gọi `trust-host-key`.
+- [x] `HostCard`: tên, `user@host:port`, tags, trạng thái, nút **Kết nối**, **Files**, **Kiểm tra**, **Sửa**, **Xóa**.
+- [x] Tìm kiếm và lọc theo tag; trạng thái trống/đang tải/lỗi rõ ràng; xác nhận trước khi xóa.
+- [x] Nút **Kiểm tra** gọi `/hosts/:id/test`; hiển thị fingerprint mới và hộp thoại "Tin tưởng host này?" → gọi `trust-host-key`.
 - **Nghiệm thu:** CRUD đầy đủ; secret không bao giờ xuất hiện lại trong UI hoặc tab Network response.
 
 ### F04 (P0) Trang Terminal
@@ -224,11 +224,11 @@ Tuần 3: B08, F06, I03. Tuần 4: B09–B12, F07, I05–I08.
 - [ ] Giữ nguyên 2FA/đổi mật khẩu; thêm mục "Phiên SSH gần đây" (từ `GET /sessions`) với bảng host, thời gian bắt đầu/kết thúc, IP.
 
 ### F06 (P0 → sau tuần 2) Trang Files (SFTP)
-- [ ] `pages/files/` (route `/files/:hostId`): breadcrumb, bảng thư mục/file (thư mục trước), cột tên/kích thước/ngày sửa/quyền.
-- [ ] Upload: kéo thả + nút chọn file, thanh tiến độ (`onUploadProgress`), nhiều file; tải xuống bằng `responseType: 'blob'`
+- [x] `pages/files/` (route `/files/:hostId`): breadcrumb, bảng thư mục/file (thư mục trước), cột tên/kích thước/ngày sửa/quyền.
+- [x] Upload: kéo thả + nút chọn file, thanh tiến độ (`onUploadProgress`), nhiều file; tải xuống bằng `responseType: 'blob'`
       (vì xác thực bằng header Bearer, không dùng thẻ `<a href>` trực tiếp); tạo thư mục, đổi tên, xóa (xác nhận) bằng dialog.
-- [ ] Xử lý lỗi `HOST_KEY_UNVERIFIED`: hướng dẫn "Kiểm tra host trước".
-- [ ] (P2) Xem/sửa file văn bản nhỏ (<1MB) bằng textarea và nút Lưu.
+- [x] Xử lý lỗi `HOST_KEY_UNVERIFIED`: hướng dẫn "Kiểm tra host trước".
+- [x] (P2) Xem/sửa file văn bản nhỏ (<1MB) bằng textarea và nút Lưu.
 - **Nghiệm thu:** upload/download file ≥ 20MB đúng checksum; điều hướng thư mục bằng breadcrumb đúng.
 
 ### F07 (P1) Snippets và phát lại phiên

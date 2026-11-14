@@ -20,9 +20,9 @@ ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay 
 ## Tính năng
 
 - [x] Tài khoản: đăng ký, đăng nhập, xác minh email, quên mật khẩu, 2FA, Google OAuth (tuỳ chọn)
-- [x] Quản lý máy chủ (hosts): mật khẩu hoặc khóa riêng, mã hóa khi lưu, không bao giờ trả secret qua API
+- [x] Quản lý máy chủ (hosts): mật khẩu hoặc khóa riêng, mã hóa khi lưu, không bao giờ trả secret qua API, kiểm tra kết nối & xác thực SHA256 host key
 - [ ] Terminal SSH nhiều tab (xterm.js + WebSocket), xác minh host key
-- [ ] SFTP: duyệt, tải lên, tải xuống, đổi tên, xóa
+- [x] SFTP: duyệt, tải lên (kéo-thả), tải xuống, tạo thư mục, đổi tên, xóa, sửa nhanh file văn bản
 - [ ] Nhật ký phiên SSH
 
 ## Bắt đầu nhanh (Docker)
