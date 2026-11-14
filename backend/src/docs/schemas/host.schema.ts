@@ -6,6 +6,7 @@ import { AuthType } from '@common/constants/host.constant'
 
 import { CreateHostBodySchema } from '@modules/hosts/dto/create-host.dto'
 import { ListHostsQuerySchema } from '@modules/hosts/dto/list-hosts.dto'
+import { TrustHostKeyBodySchema } from '@modules/hosts/dto/trust-host-key.dto'
 import { UpdateHostBodySchema } from '@modules/hosts/dto/update-host.dto'
 
 import {
@@ -153,5 +154,71 @@ registry.registerPath({
     },
     401: unauthorizedResponse('Missing or invalid access token'),
     404: notFound
+  }
+})
+
+const TestHostResultSchema = registry.register(
+  'TestHostResult',
+  z.object({
+    ok: z.boolean().meta({ example: true }),
+    code: z
+      .enum(['OK', 'AUTH_FAILED', 'TIMEOUT', 'REFUSED', 'HOST_KEY_CHANGED', 'HOST_KEY_UNVERIFIED'])
+      .meta({ example: 'OK' }),
+    fingerprint: z.string().nullable().meta({ example: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU' }),
+    latencyMs: z.number().meta({ example: 42 }),
+    message: z.string().optional().meta({ example: 'Host key has not been verified yet' })
+  })
+)
+
+registry.registerPath({
+  method: 'post',
+  path: '/hosts/{id}/test',
+  tags: ['Hosts'],
+  summary: 'Test SSH connection and verify host key',
+  security,
+  request: { params: hostIdParam },
+  responses: {
+    200: {
+      description: 'SSH connection test result',
+      content: {
+        'application/json': {
+          schema: successWrapper(
+            z.object({ result: TestHostResultSchema }),
+            '/hosts/{id}/test',
+            200,
+            'SSH connection succeeded'
+          )
+        }
+      }
+    },
+    401: unauthorizedResponse('Missing or invalid access token'),
+    404: notFound
+  }
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/hosts/{id}/trust-host-key',
+  tags: ['Hosts'],
+  summary: 'Trust observed SHA256 host key fingerprint',
+  security,
+  request: { params: hostIdParam, ...jsonBody(TrustHostKeyBodySchema) },
+  responses: {
+    200: {
+      description: 'Host key trusted',
+      content: {
+        'application/json': {
+          schema: successWrapper(
+            z.object({ host: HostSchema }),
+            '/hosts/{id}/trust-host-key',
+            200,
+            'Host key fingerprint trusted successfully'
+          )
+        }
+      }
+    },
+    401: unauthorizedResponse('Missing or invalid access token'),
+    404: notFound,
+    422: validationErrorResponse()
   }
 })

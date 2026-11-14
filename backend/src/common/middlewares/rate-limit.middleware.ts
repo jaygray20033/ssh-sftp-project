@@ -23,3 +23,11 @@ export const authRateLimiterMiddleware = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many requests, please try again later.' }
 })
+
+export const hostTestRateLimiterMiddleware = rateLimit({
+  windowMs: 60 * 1000,
+  limit: isProduction ? 10 : RATE_LIMIT_MAX_REQUESTS_DEV,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many connection test requests, please try again in a minute.' }
+})

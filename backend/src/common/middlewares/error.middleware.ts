@@ -16,7 +16,7 @@ class ErrorMiddleware {
     }
 
     if (err instanceof AppError) {
-      return res.fail({ message: err.message, statusCode: err.statusCode })
+      return res.fail({ message: err.message, statusCode: err.statusCode, errors: err.errors })
     }
 
     logger.error(err, 'Unhandled error')

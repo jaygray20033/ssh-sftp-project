@@ -1,6 +1,6 @@
 import { Request, Response } from 'express'
 
-import { CreateHostBody, ListHostsQuerySchema, UpdateHostBody } from './dto'
+import { CreateHostBody, ListHostsQuerySchema, TrustHostKeyBody, UpdateHostBody } from './dto'
 import HostService from './host.service'
 
 class HostController {
@@ -28,6 +28,16 @@ class HostController {
   static async deleteHost(req: Request, res: Response) {
     await HostService.deleteHost(req.params.id as string, req.user!.id)
     return res.ok(null, { message: 'Host deleted successfully' })
+  }
+
+  static async testHost(req: Request, res: Response) {
+    const result = await HostService.testHost(req.params.id as string, req.user!.id)
+    return res.ok({ result }, { message: result.ok ? 'SSH connection succeeded' : 'SSH connection check completed' })
+  }
+
+  static async trustHostKey(req: Request, res: Response) {
+    const host = await HostService.trustHostKey(req.params.id as string, req.user!.id, req.body as TrustHostKeyBody)
+    return res.ok({ host }, { message: 'Host key fingerprint trusted successfully' })
   }
 }
 

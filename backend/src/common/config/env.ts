@@ -35,7 +35,21 @@ const securityEnvSchema = z.object({
   // base64 of exactly 32 random bytes:  openssl rand -base64 32
   ENCRYPTION_KEY: z
     .string()
-    .refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be base64 of exactly 32 bytes')
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be base64 of exactly 32 bytes'),
+  // Block loopback/private/link-local targets unless explicitly enabled (e.g. LAN self-hosting or dev).
+  ALLOW_PRIVATE_HOSTS: z.stringbool().default(false),
+  // Optional comma-separated allowlist of hostnames/IPs. Leave empty to allow any permitted host.
+  ALLOWED_HOSTS: z
+    .string()
+    .default('')
+    .transform((val) =>
+      val
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  // Maximum upload size for SFTP in megabytes.
+  SFTP_MAX_UPLOAD_MB: z.coerce.number().int().positive().max(1024).default(100)
 })
 
 const authEnvSchema = z.object({

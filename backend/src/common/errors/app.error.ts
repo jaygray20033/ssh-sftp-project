@@ -6,7 +6,8 @@ export class AppError extends Error {
   constructor(
     public statusCode: number,
     message: string,
-    public isOperational = true
+    public isOperational = true,
+    public errors?: ValidationErrorItem[]
   ) {
     super(message)
     Error.captureStackTrace(this, this.constructor)
@@ -14,8 +15,8 @@ export class AppError extends Error {
 }
 
 export class BadRequestError extends AppError {
-  constructor(message: string = ReasonPhrases.BAD_REQUEST) {
-    super(StatusCodes.BAD_REQUEST, message)
+  constructor(message: string = ReasonPhrases.BAD_REQUEST, errors?: ValidationErrorItem[]) {
+    super(StatusCodes.BAD_REQUEST, message, true, errors)
   }
 }
 
@@ -26,8 +27,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message: string = ReasonPhrases.FORBIDDEN) {
-    super(StatusCodes.FORBIDDEN, message)
+  constructor(message: string = ReasonPhrases.FORBIDDEN, errors?: ValidationErrorItem[]) {
+    super(StatusCodes.FORBIDDEN, message, true, errors)
   }
 }
 
@@ -38,13 +39,19 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message: string = ReasonPhrases.CONFLICT) {
-    super(StatusCodes.CONFLICT, message)
+  constructor(message: string = ReasonPhrases.CONFLICT, errors?: ValidationErrorItem[]) {
+    super(StatusCodes.CONFLICT, message, true, errors)
+  }
+}
+
+export class BadGatewayError extends AppError {
+  constructor(message: string = ReasonPhrases.BAD_GATEWAY, errors?: ValidationErrorItem[]) {
+    super(StatusCodes.BAD_GATEWAY, message, true, errors)
   }
 }
 
 export class ValidationError extends AppError {
-  constructor(public errors: ValidationErrorItem[]) {
-    super(StatusCodes.UNPROCESSABLE_ENTITY, ReasonPhrases.UNPROCESSABLE_ENTITY)
+  constructor(public override errors: ValidationErrorItem[]) {
+    super(StatusCodes.UNPROCESSABLE_ENTITY, ReasonPhrases.UNPROCESSABLE_ENTITY, true, errors)
   }
 }
