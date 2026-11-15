@@ -124,6 +124,15 @@ const sftpEnvSchema = z.object({
   SFTP_MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100)
 })
 
+const metricsEnvSchema = z.object({
+  // Agent-less SSH metrics collection (M01/M02). Turn off with false.
+  METRICS_ENABLED: z.stringbool().default(true),
+  // Seconds between collection cycles; short intervals hammer every host.
+  METRICS_INTERVAL_SEC: z.coerce.number().int().positive().min(15).default(60),
+  // Samples older than this are deleted by the hourly retention job.
+  METRICS_RETENTION_DAYS: z.coerce.number().int().positive().default(14)
+})
+
 const sessionEnvSchema = z.object({
   // Audit logs older than this are deleted by the retention job.
   SESSION_LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(90)
@@ -146,6 +155,7 @@ const envSchema = z.object({
   ...appEnvSchema.shape,
   ...terminalEnvSchema.shape,
   ...hostEnvSchema.shape,
+  ...metricsEnvSchema.shape,
   ...recordingEnvSchema.shape,
   ...sftpEnvSchema.shape,
   ...sessionEnvSchema.shape,
