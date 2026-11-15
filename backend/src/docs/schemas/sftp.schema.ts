@@ -42,7 +42,8 @@ const SftpEntrySchema = registry.register(
     type: z.enum(['file', 'directory', 'symlink', 'other']).meta({ example: 'file' }),
     size: z.number().meta({ example: 1024 }),
     modifiedAt: z.iso.datetime().meta({ example: '2026-01-15T10:30:00.000Z' }),
-    permissions: z.string().meta({ example: '-rw-r--r--' })
+    permissions: z.string().meta({ example: '-rw-r--r--' }),
+    owner: z.string().meta({ example: 'root' })
   })
 )
 

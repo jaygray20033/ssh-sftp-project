@@ -236,4 +236,6 @@ export interface SftpEntry {
   modifiedAt: string
   // Long format, e.g. drwxr-xr-x.
   permissions: string
+  // Owner from the "ls -l" long format (may be empty).
+  owner: string
 }

@@ -1,5 +1,4 @@
 import { ChevronRight } from 'lucide-react'
-import { pathSegments } from '../utils'
 
 interface BreadcrumbsProps {
   dir: string
@@ -7,9 +6,11 @@ interface BreadcrumbsProps {
   onNavigate: (dir: string) => void
 }
 
-// Path bar: Home = SSH user's home, each segment links to its prefix.
+// Path bar: Home = SSH user's home, "/" = filesystem root (WinSCP style).
+// Absolute dirs get a "/" chip first, then segments build "/var/www".
 export function Breadcrumbs({ dir, homeLabel, onNavigate }: BreadcrumbsProps) {
-  const segments = pathSegments(dir)
+  const root = dir.startsWith('/')
+  const segments = dir.split('/').filter(Boolean)
 
   return (
     <nav className='flex items-center gap-1 text-sm font-medium flex-wrap min-w-0'>
@@ -21,8 +22,28 @@ export function Breadcrumbs({ dir, homeLabel, onNavigate }: BreadcrumbsProps) {
         {homeLabel}
       </button>
 
+      {root && (
+        <span className='flex items-center gap-1'>
+          <ChevronRight size={14} style={{ color: 'var(--color-muted)' }} />
+          {dir === '/' ? (
+            <span className='font-bold' style={{ color: 'var(--color-text)' }}>
+              /
+            </span>
+          ) : (
+            <button
+              onClick={() => onNavigate('/')}
+              className='cursor-pointer hover:underline'
+              style={{ color: 'var(--color-primary)' }}
+            >
+              /
+            </button>
+          )}
+        </span>
+      )}
+
       {segments.map((segment, index) => {
-        const target = segments.slice(0, index + 1).join('/')
+        const prefix = segments.slice(0, index + 1).join('/')
+        const target = root ? `/${prefix}` : prefix
         const isLast = index === segments.length - 1
 
         return (

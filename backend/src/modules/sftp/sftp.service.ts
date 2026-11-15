@@ -21,6 +21,8 @@ export type SftpEntry = {
   size: number
   modifiedAt: string
   permissions: string
+  // Owner from the "ls -l" long format (may be empty on unusual servers).
+  owner: string
 }
 
 type SftpNameEntry = { filename: string; longname: string; attrs: { size: number; mtime: number } }
@@ -118,14 +120,19 @@ class SftpService {
     try {
       const sftp = await this.acquire(host)
       const names = await sftpCall<SftpNameEntry[]>((cb) => sftp.readdir(remotePath === '.' ? '.' : remotePath, cb))
-      const entries = names.map((name) => ({
-        name: name.filename,
-        type: typeFromLongname(name.longname),
-        size: name.attrs.size,
-        modifiedAt: new Date(name.attrs.mtime * 1000).toISOString(),
-        // First token of the long format, e.g. "drwxr-xr-x".
-        permissions: name.longname.trim().split(/\s+/)[0] ?? ''
-      }))
+      const entries = names.map((name) => {
+        const tokens = name.longname.trim().split(/\s+/)
+        return {
+          name: name.filename,
+          type: typeFromLongname(name.longname),
+          size: name.attrs.size,
+          modifiedAt: new Date(name.attrs.mtime * 1000).toISOString(),
+          // First token of the long format, e.g. "drwxr-xr-x".
+          permissions: tokens[0] ?? '',
+          // "ls -l" columns: perms links owner group — owner is the 3rd token.
+          owner: tokens[2] ?? ''
+        }
+      })
       // Directories first, then a case-insensitive name sort.
       entries.sort((a, b) => {
         const dirDiff = Number(b.type === 'directory') - Number(a.type === 'directory')

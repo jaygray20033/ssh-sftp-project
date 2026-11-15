@@ -1,9 +1,9 @@
 import { http } from '../axios'
 import type { SftpEntry } from '../types'
 
-// Backend routes (B08) live under /hosts/:id/sftp; paths are relative to the SSH
-// user's home directory, "." means home. Every call fails with 400
-// HOST_KEY_UNVERIFIED when the host key is not trusted yet.
+// Backend routes (B08) live under /hosts/:id/sftp; '' means the SSH user's home,
+// an absolute path ("/var/www") browses the whole filesystem like WinSCP.
+// Every call fails with 400 HOST_KEY_UNVERIFIED when the host key is not trusted yet.
 
 export async function listDir(hostId: string, path = '.') {
   const { data } = await http.get<{ path: string; entries: SftpEntry[] }>(`/hosts/${hostId}/sftp/list`, {
@@ -12,13 +12,18 @@ export async function listDir(hostId: string, path = '.') {
   return data
 }
 
-/** Binary download: must use a blob because auth goes through the Bearer header. */
-export async function downloadFile(hostId: string, path: string, fileName: string) {
+/** Binary download as a blob: auth goes through the Bearer header, not a plain link. */
+export async function downloadBlob(hostId: string, path: string): Promise<Blob> {
   const { data } = await http.get<Blob>(`/hosts/${hostId}/sftp/download`, {
     params: { path },
     responseType: 'blob'
   })
-  const url = URL.createObjectURL(data)
+  return data
+}
+
+/** Save an already fetched blob through the normal browser download flow. */
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
   try {
     const link = document.createElement('a')
     link.href = url
@@ -28,6 +33,10 @@ export async function downloadFile(hostId: string, path: string, fileName: strin
     // Revoke a tick later so the browser had time to start the download.
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }
+}
+
+export async function downloadFile(hostId: string, path: string, fileName: string) {
+  saveBlob(await downloadBlob(hostId, path), fileName)
 }
 
 /** Multipart upload; path is a directory, the file keeps its own name inside it. */
@@ -65,7 +74,9 @@ export async function removeEntry(hostId: string, path: string, recursive = fals
 
 export const sftpService = {
   listDir,
+  downloadBlob,
   downloadFile,
+  saveBlob,
   uploadFile,
   readFileText,
   renameEntry,

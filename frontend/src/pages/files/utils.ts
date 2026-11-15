@@ -1,24 +1,35 @@
 import type { SftpEntry } from '@lib/types'
 
-// SFTP paths are relative to the SSH user's home; '' means home.
+// SFTP paths: '' = SSH home, '/x/y' = absolute filesystem path (WinSCP-style).
+// Access rights are enforced by the SSH server for the logged-in user.
 
 export function fullPath(dir: string, name: string): string {
+  if (dir.startsWith('/')) return dir === '/' ? `/${name}` : `${dir}/${name}`
   return dir ? `${dir}/${name}` : name
 }
 
+// Parent of the current dir; '' and '/' are the top.
 export function parentDir(dir: string): string {
+  if (dir === '/') return '/'
+  if (!dir) return ''
   const cut = dir.lastIndexOf('/')
-  return cut === -1 ? '' : dir.slice(0, cut)
+  if (cut <= 0) return dir.startsWith('/') ? '/' : ''
+  return dir.slice(0, cut)
 }
 
-export function pathSegments(dir: string): string[] {
-  return dir.split('/').filter(Boolean)
+export function isRootMode(dir: string): boolean {
+  return dir.startsWith('/')
 }
 
 // B08 throws 400 with this prefix before the host key is trusted.
 export function isHostKeyError(error: unknown): boolean {
   return error instanceof Error && error.message.includes('HOST_KEY_UNVERIFIED')
 }
+
+// Drag payload: a remote table row carries this so the local panel can tell a
+// remote -> local download drag apart from OS files dropped from Explorer.
+export const REMOTE_DRAG_TYPE = 'application/x-shelldeck-remote-file'
+export type RemoteDragPayload = { path: string; name: string }
 
 export const MAX_EDIT_SIZE = 1024 * 1024
 

@@ -1,66 +1,93 @@
 import { useRef, useState } from 'react'
-import { AlertTriangle, ChevronUp, FolderPlus, Loader2, Upload } from 'lucide-react'
+import { AlertTriangle, ChevronUp, FolderPlus, House, Loader2, RefreshCw, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Host, SftpEntry } from '@lib/types'
 import { sftpService } from '@lib/services/sftp.service'
-import { useSftpActions, useSftpList } from '../hooks'
+import { useSftpActions, useSftpList, useSftpUpload } from '../hooks'
 import { useFilesStore } from '../store'
-import { fullPath, isHostKeyError, parentDir } from '../utils'
+import { fullPath, isHostKeyError, parentDir, REMOTE_DRAG_TYPE } from '../utils'
 import { Breadcrumbs } from './Breadcrumbs'
 import { DeleteDialog } from './DeleteDialog'
 import { FileTable } from './FileTable'
+import { LocalPanel, type LocalDirHandle } from './LocalPanel'
 import { PromptDialog } from './PromptDialog'
 import { TextEditDialog } from './TextEditDialog'
-import { UploadPanel, type UploadItem } from './UploadPanel'
+import { UploadPanel } from './UploadPanel'
 
 interface FileBrowserProps {
   host: Host
   onOpenTerminal: (hostId: string) => void
 }
 
+// WinSCP-style workspace: local folder on the left, VPS filesystem on the right.
 export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
-  // dir is the listing path relative to home; '' = home.
-  const [dir, setDir] = useState('')
+  // '' = SSH home, '/x/y' = absolute path on the server. Start at the root so
+  // folders like /var/www are visible right away, like WinSCP.
+  const [dir, setDir] = useState('/')
   const [dragging, setDragging] = useState(false)
-  const [uploads, setUploads] = useState<UploadItem[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
+
+  // Local dir picked in the left panel; downloads land here when set.
+  const [localDir, setLocalDir] = useState<LocalDirHandle | null>(null)
+  const [localRefresh, setLocalRefresh] = useState(0)
 
   const list = useSftpList(host.id, dir)
   const { mkdir, rename, remove } = useSftpActions(host.id)
+  const { uploads, uploadFiles } = useSftpUpload(host.id, dir, () => void list.refetch())
   const { dialog, target, openDialog, closeDialog } = useFilesStore()
 
-  // One file at a time keeps the progress bars honest and the server happy.
-  const uploadFiles = async (files: File[]) => {
-    for (const file of files) {
-      const id = crypto.randomUUID()
-      setUploads((u) => [...u, { id, name: file.name, percent: 0, state: 'busy' }])
-
-      const patch = (next: Partial<UploadItem>) =>
-        setUploads((u) => u.map((item) => (item.id === id ? { ...item, ...next } : item)))
-
+  // Save a downloaded blob into the picked local dir when possible,
+  // otherwise fall back to the browser's download folder.
+  const saveDownload = async (blob: Blob, name: string) => {
+    if (localDir) {
       try {
-        await sftpService.uploadFile(host.id, dir, file, (percent) => patch({ percent }))
-        patch({ state: 'done', percent: 100 })
-      } catch (e) {
-        patch({ state: 'error', error: e instanceof Error ? e.message : 'Tải lên thất bại' })
+        const handle = await localDir.getFileHandle(name, { create: true })
+        const writable = await handle.createWritable()
+        await writable.write(blob)
+        await writable.close()
+        setLocalRefresh((n) => n + 1)
+        toast.success(`Đã lưu "${name}" vào thư mục máy đang mở`)
+        return
+      } catch {
+        toast.error('Không ghi được vào thư mục máy đã chọn — chuyển sang tải về mặc định.')
       }
+    }
+    sftpService.saveBlob(blob, name)
+  }
 
-      list.refetch()
+  const download = async (entry: SftpEntry) => {
+    try {
+      const blob = await sftpService.downloadBlob(host.id, fullPath(dir, entry.name))
+      await saveDownload(blob, entry.name)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Không tải được file')
     }
   }
 
-  const download = (entry: SftpEntry) => {
-    sftpService
-      .downloadFile(host.id, fullPath(dir, entry.name), entry.name)
-      .catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Không tải được file'))
+  // A remote file row was dragged onto the local panel: download it.
+  const downloadDropped = async (path: string, name: string) => {
+    try {
+      const blob = await sftpService.downloadBlob(host.id, path)
+      await saveDownload(blob, name)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Không tải được file')
+    }
   }
 
   const hostKeyProblem = list.isError && isHostKeyError(list.error)
   const entries = list.data?.entries ?? []
+  const atTop = dir === '' || dir === '/'
+  const iconButton =
+    'w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+  const iconStyle = {
+    background: 'var(--color-bg)',
+    border: '1.5px solid var(--color-border)',
+    color: 'var(--color-text)'
+  }
 
-  return (
+  const remotePanel = (
     <div
-      className='rounded-3xl p-4 sm:p-5 flex flex-col gap-4 transition-colors'
+      className='rounded-3xl p-4 sm:p-5 flex flex-col gap-4 transition-colors min-w-0'
       style={{
         background: 'var(--color-surface)',
         border: `2px solid ${dragging ? 'var(--color-primary)' : 'var(--color-border)'}`,
@@ -74,43 +101,52 @@ export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
+        // Ignore rows dragged from the remote table itself (remote -> remote);
+        // local file rows carry the same marker but without a server path.
+        const marker = e.dataTransfer.getData(REMOTE_DRAG_TYPE)
+        if (marker) {
+          try {
+            const payload = JSON.parse(marker) as { path?: string; local?: boolean }
+            if (payload.path) return
+          } catch {
+            return
+          }
+        }
         const files = Array.from(e.dataTransfer.files)
         if (files.length > 0) void uploadFiles(files)
       }}
     >
       <div className='flex items-center gap-2 flex-wrap'>
-        <Breadcrumbs dir={dir} homeLabel='Trang chủ' onNavigate={setDir} />
-
+        <p className='text-sm font-extrabold shrink-0' style={{ color: 'var(--color-text)' }}>
+          Máy chủ (VPS)
+        </p>
         <span className='flex-1' />
-
-        {dir !== '' && (
-          <button
-            onClick={() => setDir(parentDir(dir))}
-            title='Lên thư mục cha'
-            className='w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer'
-            style={{
-              background: 'var(--color-bg)',
-              border: '1.5px solid var(--color-border)',
-              color: 'var(--color-text)'
-            }}
-          >
-            <ChevronUp size={15} />
-          </button>
-        )}
-
+        <button onClick={() => setDir('')} title='Thư mục chính (home)' className={iconButton} style={iconStyle}>
+          <House size={15} />
+        </button>
+        <button onClick={() => setDir('/')} title='Gốc máy chủ /' className={iconButton} style={iconStyle}>
+          <span className='text-sm font-bold'>/</span>
+        </button>
+        <button
+          onClick={() => setDir(parentDir(dir))}
+          disabled={atTop}
+          title='Lên thư mục cha'
+          className={iconButton}
+          style={iconStyle}
+        >
+          <ChevronUp size={15} />
+        </button>
+        <button onClick={() => void list.refetch()} title='Làm mới' className={iconButton} style={iconStyle}>
+          <RefreshCw size={14} />
+        </button>
         <button
           onClick={() => openDialog('mkdir', null)}
           className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer'
-          style={{
-            background: 'var(--color-bg)',
-            border: '1.5px solid var(--color-border)',
-            color: 'var(--color-text)'
-          }}
+          style={iconStyle}
         >
           <FolderPlus size={14} />
           Thư mục mới
         </button>
-
         <button
           onClick={() => inputRef.current?.click()}
           className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer'
@@ -133,7 +169,7 @@ export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
         />
       </div>
 
-      <UploadPanel items={uploads} />
+      <Breadcrumbs dir={dir} homeLabel='Home' onNavigate={setDir} />
 
       {hostKeyProblem ? (
         <div
@@ -184,7 +220,7 @@ export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
             Thử lại
           </button>
           <button
-            onClick={() => setDir('')}
+            onClick={() => setDir('/')}
             className='px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer'
             style={{
               background: 'var(--color-surface)',
@@ -204,6 +240,7 @@ export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
         </div>
       ) : (
         <FileTable
+          dir={dir}
           entries={entries}
           onOpenDir={(entry) => setDir(fullPath(dir, entry.name))}
           onDownload={download}
@@ -212,12 +249,28 @@ export function FileBrowser({ host, onOpenTerminal }: FileBrowserProps) {
           onDelete={(entry) => openDialog('delete', entry)}
         />
       )}
+    </div>
+  )
+
+  return (
+    <div className='space-y-4'>
+      <UploadPanel items={uploads} />
+
+      <div className='grid grid-cols-1 xl:grid-cols-2 gap-4 items-start'>
+        <LocalPanel
+          onUploadFiles={uploadFiles}
+          onLocalDirChange={setLocalDir}
+          refreshSignal={localRefresh}
+          onDownloadDropped={(path, name) => void downloadDropped(path, name)}
+        />
+        {remotePanel}
+      </div>
 
       {dialog === 'mkdir' && (
         <PromptDialog
           title='Thư mục mới'
           label='Tên thư mục'
-          hint={`Sẽ tạo trong: ${dir === '' ? 'trang chủ' : dir}`}
+          hint={`Sẽ tạo trong: ${dir === '' ? 'thư mục chính (home)' : dir}`}
           confirmLabel='Tạo'
           busy={mkdir.isPending}
           onConfirm={(name) => mkdir.mutate(fullPath(dir, name), { onSuccess: closeDialog })}

@@ -78,7 +78,11 @@ export function HostCard({ host }: { host: Host }) {
           <p className='text-xs mt-1 truncate font-mono' style={{ color: 'var(--color-muted)' }}>
             {host.username}@{host.hostname}:{host.port}
           </p>
-          <p className='text-xs mt-0.5 flex items-center gap-1' style={{ color: 'var(--color-muted)' }}>
+          <p
+            className='text-xs mt-0.5 flex items-center gap-1'
+            style={{ color: 'var(--color-muted)' }}
+            title='Fingerprint công khai của server — dùng để đối chiếu khi kết nối lần đầu, không phải thông tin cần giấu'
+          >
             <WifiOff size={11} />
             {host.hostKeyFingerprint ? `Host key: ${host.hostKeyFingerprint}` : 'Chưa xác thực host key'}
           </p>

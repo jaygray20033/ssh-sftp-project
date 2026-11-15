@@ -34,8 +34,16 @@ describe('normalizeSftpPath', () => {
     expect(normalizeSftpPath('a/../b')).toBe('b')
   })
 
-  it('rejects absolute paths', () => {
-    expect(() => normalizeSftpPath('/etc/passwd')).toThrow(BadRequestError)
+  it('normalizes absolute paths (WinSCP-style full-filesystem browse)', () => {
+    expect(normalizeSftpPath('/var/www')).toBe('/var/www')
+    expect(normalizeSftpPath('/')).toBe('/')
+    expect(normalizeSftpPath('//var//www')).toBe('/var/www')
+    expect(normalizeSftpPath('/a/../..')).toBe('/')
+    expect(normalizeSftpPath('/etc/../var/log')).toBe('/var/log')
+  })
+
+  it('rejects NUL bytes in absolute paths too', () => {
+    expect(() => normalizeSftpPath('/etc/pass\0wd')).toThrow(BadRequestError)
   })
 })
 

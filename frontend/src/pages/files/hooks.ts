@@ -1,7 +1,10 @@
+import { useCallback, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { hostsService } from '@lib/services/hosts.service'
 import { sftpService } from '@lib/services/sftp.service'
+
+import type { UploadItem } from './components/UploadPanel'
 
 export function useFileHosts() {
   const query = useQuery({
@@ -65,4 +68,34 @@ export function useSftpActions(hostId: string) {
   })
 
   return { mkdir, rename, remove }
+}
+
+// dir '' is the SSH home, an absolute path ("/var/www") is the filesystem root.
+// One upload at a time keeps the progress bars honest; entries stay until reload.
+export function useSftpUpload(hostId: string, dir: string, onFileDone?: () => void) {
+  const [uploads, setUploads] = useState<UploadItem[]>([])
+
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        const id = crypto.randomUUID()
+        setUploads((u) => [...u, { id, name: file.name, percent: 0, state: 'busy' }])
+
+        const patch = (next: Partial<UploadItem>) =>
+          setUploads((u) => u.map((item) => (item.id === id ? { ...item, ...next } : item)))
+
+        try {
+          await sftpService.uploadFile(hostId, dir, file, (percent) => patch({ percent }))
+          patch({ state: 'done', percent: 100 })
+        } catch (e) {
+          patch({ state: 'error', error: e instanceof Error ? e.message : 'Tải lên thất bại' })
+        }
+
+        onFileDone?.()
+      }
+    },
+    [hostId, dir, onFileDone]
+  )
+
+  return { uploads, uploadFiles }
 }

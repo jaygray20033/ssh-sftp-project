@@ -244,12 +244,51 @@ Tuần 3: B08, F06, I03. Tuần 4: B09–B12, F07, I05–I08.
 - [x] Xử lý lỗi `HOST_KEY_UNVERIFIED`: hướng dẫn "Kiểm tra host trước".
 - [x] (P2) Xem/sửa file văn bản nhỏ (<1MB) bằng textarea và nút Lưu.
 - **Nghiệm thu:** upload/download file ≥ 20MB đúng checksum; điều hướng thư mục bằng breadcrumb đúng.
+- **Nâng cấp WinSCP-style (SFTP 2 panel + duyệt toàn bộ filesystem VPS):**
+  - [x] Backend `sftp-path.ts` cho phép **đường dẫn tuyệt đối** (`/var/www`, `/`...): duyệt toàn bộ filesystem VPS như WinSCP,
+        quyền truy cập do SSH server enforce theo user đăng nhập; đường dẫn tương đối vẫn giữ nguyên (`''`/`.` = home, `..` bị chặn thoát home),
+        chặn NUL byte cả tuyệt đối lẫn tương đối. Test `sftp-path.test.ts` 8/8 pass.
+  - [x] Panel trái "Máy của tôi" (`LocalPanel.tsx`): File System Access API (`showDirectoryPicker`, Chrome/Edge), stack handle điều hướng
+        vào/lên, checkbox chọn file → "Tải lên VPS", hiện kích thước; fallback trình duyệt khác (Firefox): thông báo + chọn file upload trực tiếp.
+  - [x] Panel phải "Máy chủ (VPS)" (`FileBrowser.tsx`): mặc định mở `/` (gốc), nút Home (🏠 về thư mục home) + nút "/" (về gốc),
+        nút "Lên cha" disabled tại `/` và home; breadcrumb hỗ trợ cả 2 chế độ (`Home / var www`).
+  - [x] Tải xuống ghi thẳng vào thư mục local đang mở (File System Access `createWritable`) khi đã chọn thư mục, có toast xác nhận;
+        chưa chọn thì fallback tải về mặc định của trình duyệt. Upload dùng chung 1 hàng đợi (`useSftpUpload`) cho kéo-thả, nút Tải lên và panel trái.
+- **Nghiệm thu E2E (UI thật + sshd 2222 dev/dev):** list `/` thấy đủ `bin, etc, home, opt, usr, var...`; vào `/var` thấy `cache, db, log...`;
+  nút Home về home mode; upload qua drag-drop hiện 100% + file xuất hiện trong bảng (kiểm tra file 29 bytes thật trong container);
+  mkdir home + mkdir `/tmp/f06-abs-test` (tạo ở `/` bị từ chối "Permission denied" đúng như SSH server enforce) + xoá đệ quy qua dialog đều OK;
+  download file về máy OK. Backend lint/type-check sạch, test 144/144 pass; frontend lint + build sạch.
 - **Ghi chú:** `pages/files/components/` = FileBrowser (điều hướng + upload tuần tự từng file, kéo/thả), Breadcrumbs (nối prefix từng cấp),
       FileTable (thư mục trước, cột quyền/kích thước/ngày), PromptDialog (mkdir/rename), DeleteDialog (checkbox `recursive` chỉ hiện với thư mục),
       UploadPanel (thanh tiến độ), TextEditDialog (<1MB, lưu đè bằng upload cùng tên). `utils.ts` chứa `fullPath/parentDir/isHostKeyError/MAX_EDIT_SIZE`.
+      Mới: `LocalPanel` (panel trái), `hooks.ts` tách `useSftpUpload(hostId, dir)`, `sftp.service.ts` tách `downloadBlob/saveBlob`.
+- **Bổ sung LocalPanel (theo phản hồi người dùng):**
+  - [x] Kéo thả file từ Explorer vào panel trái (không cần chọn thư mục local) → chip danh sách "Đã kéo thả" + gộp chung
+        một nút "Tải lên VPS (n)" với các file tích chọn; bỏ từng file bằng nút ×.
+  - [x] "Ổ đã lưu": mỗi thư mục/ổ được chọn qua picker được lưu vào IndexedDB (handle của File System Access API persist được),
+        lần sau mở lại bằng 1 click (Chromium xin quyền lại khi cần); xóa khỏi danh sách bằng ×. Web chỉ đọc được đúng thư mục
+        người dùng tự chọn — không chọn C: thì không bao giờ truy cập được C:.
+  - Nghiệm thu: kéo thả 2 file vào panel trái → bấm "Tải lên VPS (2)" → file có thật trong `/config` của sshd thử; khi remote
+        đang ở `/` (không quyền ghi) panel hiện đúng "Lỗi: Permission denied".
+- **Fix lỗi mất tên file (phát hiện khi dùng thật):** cột Tên của bảng từng là `minmax(0,2fr)` — khi panel phải bị hẹp
+      (màn hình zoom, cửa sổ nhỏ) cột này bị ép về 0px → tên biến mất dù icon còn. Đã đổi thành `minmax(9rem,2fr)` (tên luôn có chỗ),
+      gọn các cột cố định, bọc bảng trong `overflow-x-auto` + `min-w-[40rem]` (hẹp quá thì cuộn ngang như bảng WinSCP), thêm hover từng dòng.
 - **Fix phát hiện khi nghiệm thu (backend):** `sftp.controller.ts` dùng `this.getTrustedHost` trong static handler → mọi route SFTP trả 500
       `TypeError`; đã đổi 6 chỗ sang `SftpController.getTrustedHost`. `SftpService.mkdir` stat trước để trả 409 "Already exists"
       thay vì 502 (OpenSSH báo mkdir trùng tên bằng mã lỗi chung `SSH_FX_FAILURE`).
+- **Bổ sung WinSCP-style (theo phản hồi người dùng):**
+  - [x] Kéo thả 2 chiều giữa 2 panel: file từ bảng remote (`FileTable` rows `draggable`, payload `application/x-shelldeck-remote-file`
+        = `{path, name}`) thả vào panel trái → tải về (ghi vào thư mục local đang mở, fallback tải về mặc định); file trong panel trái
+        (`LocalPanel` rows `draggable`, mang `File` object thật) thả vào panel phải → upload. Guard chặn kéo remote→remote tự upload,
+        và kéo file local tự thả lại panel trái không bị nhân đôi. Cả 2 chiều dùng chung hàng đợi `useSftpUpload` / `saveDownload`.
+  - [x] Sort bảng theo cột (Tên / Kích thước / Ngày sửa, bấm header đổi asc/desc, thư mục luôn đứng trước).
+  - [x] Cột "Chủ sở hữu" (tách token 3 từ longname `ls -l`; backend `SftpEntry.owner` + Swagger schema).
+  - [x] Nút Làm mới panel remote (`RefreshCw` → `list.refetch`).
+  - [x] Status line WinSCP dưới bảng: "N thư mục, M file".
+  - Nghiệm thu E2E (sshd 2222 dev/dev, mock `showDirectoryPicker` cho panel trái): kéo `sshd.pid` remote→local → nội dung 6 bytes
+        ghi đúng vào thư mục local; kéo `local-mock-a.txt` local→remote → upload 100%, file nội dung "AAA" có thật trong container;
+        sort Ngày sửa asc/desc đổi thứ tự `sshd.pid, aaa-early.txt, zzz-late.txt` ↔ ngược lại (file tạo lệch 2s); cột owner hiện
+        `dev`/`root` đúng; kéo remote→remote không tạo upload. Backend test 144/144 pass, lint/type-check sạch; frontend lint + build sạch.
 
 ### F07 (P1) Snippets và phát lại phiên
 - [x] Bảng snippets trong Terminal (bấm để gửi lệnh vào tab hiện tại, không tự nhấn Enter trừ khi bật tùy chọn).
