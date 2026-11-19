@@ -110,6 +110,18 @@ export function HostCard({ host }: { host: Host }) {
           Files
         </button>
         <button
+          onClick={() => navigate(`/hosts/${host.id}`)}
+          className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer'
+          style={{
+            background: 'var(--color-bg)',
+            border: '1.5px solid var(--color-border)',
+            color: 'var(--color-text)'
+          }}
+        >
+          <Activity size={13} />
+          Giám sát
+        </button>
+        <button
           onClick={() => runTest(host.id)}
           disabled={isTesting && testingHostId === host.id}
           className='px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60'

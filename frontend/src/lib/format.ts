@@ -45,3 +45,30 @@ export function formatFromNow(iso: string | null): string {
 
   return formatDateTime(iso)
 }
+
+// Compact uptime label: "3 ngày 4 giờ", "12 giờ 5 phút", "8 phút".
+export function formatUptime(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '—'
+  const days = Math.floor(seconds / 86_400)
+  const hours = Math.floor((seconds % 86_400) / 3_600)
+  const minutes = Math.floor((seconds % 3_600) / 60)
+
+  if (days > 0) return `${days} ngày ${hours} giờ`
+  if (hours > 0) return `${hours} giờ ${minutes} phút`
+  return `${minutes} phút`
+}
+
+// Axis labels: only the clock for short ranges, date + clock for 7d.
+const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
+const dayFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit'
+})
+
+export function formatChartTime(iso: string, longRange = false): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return (longRange ? dayFormat : clockFormat).format(date)
+}

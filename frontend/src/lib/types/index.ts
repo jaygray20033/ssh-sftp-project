@@ -225,6 +225,63 @@ export interface PaginatedSnippets {
   total_count?: number
 }
 
+// ─── Metrics ─────────────────────────────────────────────────────────────────
+
+export type MetricsRange = '1h' | '6h' | '24h' | '7d'
+
+// One chart point; null values mean a bucket with no successful sample.
+export interface MetricPoint {
+  collectedAt: string
+  cpuPercent: number | null
+  memUsedMb: number | null
+  memTotalMb: number | null
+  diskUsedPercent: number | null
+  load1: number | null
+  load5: number | null
+  load15: number | null
+  uptimeSec: number | null
+  netRxBytes: number | null
+  netTxBytes: number | null
+  ok: boolean
+}
+
+export interface HostMetricsSeries {
+  hostId: string
+  range: MetricsRange
+  points: MetricPoint[]
+  // Raw rows before down-sampling (useful to explain gaps).
+  sampleCount: number
+}
+
+export interface LatestHostMetrics {
+  hostId: string
+  status: HostStatus
+  lastCheckedAt: string | null
+  metrics: MetricPoint | null
+}
+
+export interface MetricsOverviewHost {
+  id: string
+  name: string
+  hostname: string
+  port: number
+  status: HostStatus
+  lastCheckedAt: string | null
+  metrics: MetricPoint | null
+}
+
+export interface MetricsOverview {
+  summary: {
+    total: number
+    up: number
+    down: number
+    unknown: number
+    topCpu: { hostId: string; name: string; value: number } | null
+    topDisk: { hostId: string; name: string; value: number } | null
+  }
+  hosts: MetricsOverviewHost[]
+}
+
 // ─── SFTP ────────────────────────────────────────────────────────────────────
 
 export type SftpEntryType = 'file' | 'directory' | 'symlink' | 'other'

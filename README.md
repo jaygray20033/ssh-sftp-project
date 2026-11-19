@@ -7,7 +7,7 @@
 
 ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay trong trình duyệt**, thay thế cho bộ đôi PuTTY + WinSCP. Bạn tự triển khai (self-host) bằng Docker, lưu danh sách máy chủ của mình, mở nhiều terminal và quản lý file trên cùng một giao diện.
 
-> **Trạng thái:** khung dự án đã có tài khoản (đăng ký, đăng nhập, 2FA, Google tuỳ chọn), quản lý hosts với credential mã hoá, terminal SSH nhiều tab với xác minh host key, SFTP, nhật ký phiên + ghi phiên phát lại (opt-in), snippets, kiểm tra sức khoẻ host, thu metrics qua SSH, Docker + Nginx, CI. API/UI cho metrics và deploy đang được phát triển.
+> **Trạng thái:** khung dự án đã có tài khoản (đăng ký, đăng nhập, 2FA, Google tuỳ chọn), quản lý hosts với credential mã hoá, terminal SSH nhiều tab với xác minh host key, SFTP, nhật ký phiên + ghi phiên phát lại (opt-in), snippets, kiểm tra sức khoẻ host, thu metrics qua SSH + API/biểu đồ giám sát, Docker + Nginx, CI. Tính năng deploy đang được phát triển.
 
 ## ShellDeck là gì / không là gì
 
@@ -27,7 +27,7 @@ ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay 
 - [x] Ghi phiên phát lại (asciicast, opt-in cho từng host, có cảnh báo rủi ro)
 - [x] Snippets: kho lệnh dùng nhanh, tìm kiếm theo tag
 - [x] Kiểm tra sức khoẻ host tự động (TCP probe, hiển thị trạng thái up/down)
-- [~] Giám sát tài nguyên (CPU/RAM/disk/load qua SSH, không cần agent) — collector đã chạy, API + biểu đồ đang phát triển (M03–M04)
+- [x] Giám sát tài nguyên (CPU/RAM/disk/load qua SSH, không cần agent) — API metrics (range 1h/6h/24h/7d, downsample) + trang chi tiết host và thẻ tổng quan ở Dashboard (M03–M04)
 - [x] Hệ thống plugin: hook khi mở/đóng phiên và route riêng, plugin mẫu trong `plugins/` — xem [docs/plugin-guide.md](docs/plugin-guide.md)
 
 ### Chặn kết nối nội bộ (SSRF guard)
@@ -91,7 +91,7 @@ Xem [docs/architecture.md](docs/architecture.md), [docs/deploy.md](docs/deploy.m
 
 ShellDeck is an open-source web app for **SSH and SFTP in your browser**, a self-hosted alternative to PuTTY + WinSCP. Save your servers, open several terminals and manage files from one interface.
 
-> **Status:** the skeleton ships accounts (register, login, 2FA, optional Google), host management with encrypted credentials, SSH terminals with host-key verification, SFTP, session audit logs + opt-in session recordings, snippets, automatic host health checks, agent-less metrics collection over SSH, Docker + Nginx and CI. Metrics API/UI and deploy features are in progress.
+> **Status:** the skeleton ships accounts (register, login, 2FA, optional Google), host management with encrypted credentials, SSH terminals with host-key verification, SFTP, session audit logs + opt-in session recordings, snippets, automatic host health checks, agent-less metrics collection over SSH with a metrics API and charts, Docker + Nginx and CI. Deploy features are in progress.
 
 ### What it is / is not
 

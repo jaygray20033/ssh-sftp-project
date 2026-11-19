@@ -6,6 +6,7 @@
 | Thành phần | Giấy phép | Trạng thái |
 | --- | --- | --- |
 | React, Vite, Tailwind CSS, Zustand, TanStack Query | MIT | đang dùng |
+| recharts 3.11.0 (biểu đồ metrics) | MIT | đang dùng |
 | Express, TypeORM, pg, zod, pino | MIT | đang dùng |
 | xterm.js, ws, ssh2 | MIT | dự kiến (F04, B05, B06) |
 | PostgreSQL | PostgreSQL License | đang dùng (Docker image) |

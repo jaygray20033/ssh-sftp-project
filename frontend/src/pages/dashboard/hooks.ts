@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Host } from '@lib/types'
 import { hostsService } from '@lib/services/hosts.service'
+import { metricsService } from '@lib/services/metrics.service'
 import { sessionsService } from '@lib/services/sessions.service'
 
 const timeValue = (iso: string | null) => (iso ? new Date(iso).getTime() : 0)
@@ -44,4 +45,16 @@ export function useDashboardSessions() {
     isLoading: query.isLoading,
     isError: query.isError
   }
+}
+
+// M04: every host of the user with its latest sample, refreshed on a timer.
+export function useMetricsOverview() {
+  const query = useQuery({
+    queryKey: ['metrics', 'overview'],
+    queryFn: () => metricsService.getMetricsOverview(),
+    refetchInterval: 30_000,
+    retry: false
+  })
+
+  return { overview: query.data ?? null, isLoading: query.isLoading, isError: query.isError }
 }

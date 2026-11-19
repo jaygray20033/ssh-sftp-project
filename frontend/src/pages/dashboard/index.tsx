@@ -15,9 +15,10 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@stores/authStore'
 import { formatFromNow } from '@lib/format'
+import { MonitoringCards } from './components/MonitoringCards'
 import { QuickConnectModal } from './components/QuickConnectModal'
 import { StatCard } from './components/StatCard'
-import { useDashboardHosts, useDashboardSessions } from './hooks'
+import { useDashboardHosts, useDashboardSessions, useMetricsOverview } from './hooks'
 import { useDashboardStore } from './store'
 
 const shortcuts = [
@@ -38,6 +39,7 @@ export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
   const { hosts, total, trusted, untrusted, recent, isLoading, isError } = useDashboardHosts()
   const sessions = useDashboardSessions()
+  const monitoring = useMetricsOverview()
   const { showQuickConnect, openQuickConnect, closeQuickConnect } = useDashboardStore()
 
   const connect = (hostId: string) => {
@@ -114,6 +116,18 @@ export default function DashboardPage() {
           tone='var(--primary)'
         />
       </div>
+
+      <section className='space-y-2.5'>
+        <div className='flex items-center justify-between gap-2'>
+          <h2 className='text-sm font-extrabold' style={{ color: 'var(--color-text)' }}>
+            Giám sát
+          </h2>
+          <span className='text-[11px] font-medium' style={{ color: 'var(--color-muted)' }}>
+            {monitoring.isError ? 'Metrics chưa khả dụng' : 'Tự làm mới mỗi 30 giây'}
+          </span>
+        </div>
+        <MonitoringCards overview={monitoring.overview} />
+      </section>
 
       <div className='grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'>
         <section className='rounded-3xl overflow-hidden' style={card}>

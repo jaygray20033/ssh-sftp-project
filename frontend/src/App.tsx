@@ -17,6 +17,7 @@ import CallbackPage from './pages/auth/callback'
 
 import DashboardPage from './pages/dashboard'
 import HostsPage from './pages/hosts'
+import HostDetailPage from './pages/hosts/detail'
 import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
 import ReplayPage from './pages/replay'
@@ -87,6 +88,16 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <HostsPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/hosts/:hostId'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <HostDetailPage />
               </AppLayout>
             </ProtectedRoute>
           }

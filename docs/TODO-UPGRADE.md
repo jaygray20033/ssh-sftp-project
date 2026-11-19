@@ -97,19 +97,21 @@ Nếu thời gian gấp: **Pha 1 + C01–C05** là lựa chọn ít rủi ro nh�
 - *Ghi chú: lệnh thu là chuỗi cố định (không có input người dùng → không có injection); exec dùng `ssh-exec-stream` (Q03) timeout 10s; job đăng ký trong `index.ts` và dừng khi shutdown. Nghiệm thu E2E: sshd thử 2222 + postgres tạm, DB có dòng `ok=true` với số liệu thật, tắt sshd → `ok=false` + host `down`.*
 
 ### M03 (P0) API metrics
-- [ ] `GET /hosts/:id/metrics?range=1h|6h|24h|7d` — trả chuỗi thời gian đã **downsample** (tối đa ~300 điểm).
-- [ ] `GET /hosts/:id/metrics/latest` — điểm mới nhất + trạng thái.
-- [ ] `GET /metrics/overview` — tóm tắt mọi host của user (cho Dashboard).
-- [ ] Mọi route lọc theo chủ sở hữu; validate `range` bằng zod.
-- [ ] Test: user B không đọc được metrics của host user A; downsample đúng số điểm.
+- [x] `GET /hosts/:id/metrics?range=1h|6h|24h|7d` — trả chuỗi thời gian đã **downsample** (tối đa ~300 điểm).
+- [x] `GET /hosts/:id/metrics/latest` — điểm mới nhất + trạng thái.
+- [x] `GET /metrics/overview` — tóm tắt mọi host của user (cho Dashboard).
+- [x] Mọi route lọc theo chủ sở hữu; validate `range` bằng zod.
+- [x] Test: user B không đọc được metrics của host user A; downsample đúng số điểm.
 - **Nghiệm thu:** gọi qua Swagger ra dữ liệu đúng; response không chứa thông tin nhạy cảm.
+- *Ghi chú: `metrics.downsample.ts` chia bucket đều theo khoảng thời gian thực (tối đa 300, `MAX_METRIC_POINTS`), chỉ lấy trung bình các mẫu `ok=true`; bucket toàn mẫu lỗi → `null` + `ok:false`. Overview dùng `DISTINCT ON (host_id)` trong một query. Ownership qua `HostService.getOwnedHost` → user khác nhận 404. Test mới: `metrics.downsample.test.ts` (6) + `metrics.service.test.ts` (7), backend 157/157 pass. E2E với sshd thử 2222: `range=1h` trả số liệu thật, chèn 600 mẫu → đúng 300 điểm (`samples=604`), `range=2h` → 422, latest `up`, overview `total=1 up=1` + topCpu/topDisk; user B metrics/latest → 404, overview `total=0`; JSON không chứa `encryptedSecret`/`v1:`; tắt sshd → latest `down`, overview `up=0 down=1 topCpu=null`; Swagger `/docs/json` có 3 path + schema `MetricPoint`.*
 
 ### M04 (P0) Giao diện metrics
-- [ ] Cài `recharts`; component biểu đồ CPU, RAM, Disk, Load, Network (đa trục thời gian, chọn range).
-- [ ] Trang chi tiết host `pages/hosts/:id` (hoặc drawer): trạng thái, uptime, các biểu đồ, nút "Làm mới".
-- [ ] Dashboard: thẻ tổng quan (số host up/down, host dùng CPU/Disk cao nhất) lấy từ `/metrics/overview`.
-- [ ] Trạng thái rỗng/lỗi/đang tải rõ ràng; tự refresh (TanStack Query `refetchInterval`).
+- [x] Cài `recharts`; component biểu đồ CPU, RAM, Disk, Load, Network (đa trục thời gian, chọn range).
+- [x] Trang chi tiết host `pages/hosts/:id` (hoặc drawer): trạng thái, uptime, các biểu đồ, nút "Làm mới".
+- [x] Dashboard: thẻ tổng quan (số host up/down, host dùng CPU/Disk cao nhất) lấy từ `/metrics/overview`.
+- [x] Trạng thái rỗng/lỗi/đang tải rõ ràng; tự refresh (TanStack Query `refetchInterval`).
 - **Nghiệm thu:** mở host thấy biểu đồ cập nhật theo chu kỳ; host `down` hiển thị đúng.
+- *Ghi chú: `recharts@3.11.0`; trang chi tiết ở `pages/hosts/detail/` (route `/hosts/:hostId`), 5 biểu đồ (CPU, RAM, ổ đĩa, load, mạng) + chọn range 1h/6h/24h/7d, nút "Giám sát" trên `HostCard`. Mạng hiển thị KB/s tính từ chênh lệch bộ đếm cumulative (không hiện số thô). Dashboard thêm section "Giám sát" 4 thẻ từ `/metrics/overview`, giữ 4 thẻ cũ. Loading/error/empty có nhãn tiếng Việt; `refetchInterval` 30 giây ở cả trang host và dashboard. Frontend lint + build sạch (`recharts` đã ghi vào THIRD_PARTY_LICENSES).*
 
 ### M05 (P0) Luật cảnh báo (alert rules)
 - [ ] Entity `AlertRule` (`hostId` hoặc null = mọi host, `metric` enum `cpu|mem|disk|load|down`, `operator`, `threshold`, `forSeconds`, `cooldownSec`, `enabled`) và `AlertEvent` (`ruleId`, `hostId`, `state` `firing|resolved`, `value`, `startedAt`, `resolvedAt`).

@@ -26,7 +26,12 @@
 - Thu metrics qua SSH không cần agent (M01/M02): bảng `host_metrics` (CPU/RAM/disk/load/uptime/net),
   collector chạy một lệnh cố định trên host đã tin cậy host key, tối đa 5 host đồng thời, timeout 10s;
   parser thuần có test; job xoá dữ liệu quá hạn mỗi giờ (`METRICS_RETENTION_DAYS` mặc định 14).
-  API + biểu đồ (M03/M04) đang phát triển.
+- API metrics (M03): `GET /hosts/:id/metrics?range=1h|6h|24h|7d` (downsample ≤ 300 điểm, bucket toàn mẫu lỗi → `null`),
+  `GET /hosts/:id/metrics/latest`, `GET /metrics/overview`; mọi route lọc theo chủ sở hữu (user khác → 404),
+  `range` validate bằng zod, có Swagger + test IDOR/downsample.
+- Giao diện metrics (M04): trang chi tiết host `/hosts/:hostId` với 5 biểu đồ (CPU/RAM/ổ đĩa/load/mạng) và chọn range,
+  thẻ "Giám sát" trên card host, section tổng quan ở Dashboard; trạng thái loading/error/empty rõ ràng,
+  tự refresh mỗi 30 giây (`refetchInterval`).
 - Tiện ích dùng chung (Q03): `shell-quote` (quote an toàn cho POSIX shell), `mask-secrets` (che secret trong log),
   `ssh-exec-stream` (exec SSH có timeout + abort), đều có test.
 - Threat model "chạy lệnh từ xa" trong `docs/security.md` (Q01): ai chạy gì, giới hạn, rủi ro ↔ task.

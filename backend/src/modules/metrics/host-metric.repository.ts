@@ -20,6 +20,23 @@ class HostMetricRepository {
     })
   }
 
+  // Newest sample of one host (M03 latest endpoint).
+  static findLatest(hostId: string) {
+    return this.repo.findOne({ where: { hostId }, order: { collectedAt: 'DESC' } })
+  }
+
+  // Newest sample per host in one query (Postgres DISTINCT ON) for the overview.
+  static findLatestByHostIds(hostIds: string[]): Promise<HostMetric[]> {
+    if (hostIds.length === 0) return Promise.resolve([])
+    return this.repo
+      .createQueryBuilder('metric')
+      .distinctOn(['metric.hostId'])
+      .where('metric.hostId IN (:...hostIds)', { hostIds })
+      .orderBy('metric.hostId')
+      .addOrderBy('metric.collectedAt', 'DESC')
+      .getMany()
+  }
+
   // Delete everything older than the retention window. Returns the deleted count.
   static async purgeExpired(retentionDays = env.METRICS_RETENTION_DAYS): Promise<number> {
     const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000)

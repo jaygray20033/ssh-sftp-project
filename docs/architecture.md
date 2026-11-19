@@ -17,7 +17,7 @@
 - Chỉ `web` mở cổng ra ngoài; `api` và `db` nằm trong mạng nội bộ của compose.
 - Backend được tổ chức theo module (`route → controller → service → repository`), xem `backend/src/modules/`
   (hiện có: `auth`, `user`, `hosts`, `health`, `sessions` (nhật ký + ghi phiên), `snippets`, `sftp`,
-  `terminal`, `plugins`, `metrics` (collector, chưa có API — M03)).
+  `terminal`, `plugins`, `metrics` (collector + API M03)).
 - Frontend theo trang (`index.tsx`, `store.ts` cho state UI, `hooks.ts` cho TanStack Query).
 
 ## Luồng terminal (task B05–B06, F04)
@@ -45,7 +45,12 @@
         ▼
  Cập nhật HostHealthStore (up/down) — không cần TCP probe lại
         ▼
- (M03, kế hoạch) API GET /hosts/:id/metrics → biểu đồ ở FE (M04)
+ API đọc host_metrics (lọc theo chủ sở hữu, downsample ≤ 300 điểm)
+   ├── GET /hosts/:id/metrics?range=1h|6h|24h|7d
+   ├── GET /hosts/:id/metrics/latest
+   └── GET /metrics/overview
+        ▼
+ FE: trang chi tiết host (/hosts/:hostId) + thẻ Giám sát ở Dashboard, tự refresh 30s
 ```
 
 - Dữ liệu quá hạn (`METRICS_RETENTION_DAYS`, mặc định 14) bị xoá bởi job chạy mỗi giờ
