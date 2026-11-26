@@ -25,6 +25,17 @@ class HostController {
     return res.ok({ host }, { message: 'Host updated successfully' })
   }
 
+  static async testHost(req: Request, res: Response) {
+    const result = await HostService.testHost(req.params.id as string, req.user!.id)
+    return res.ok(result, { message: result.ok ? 'Connection successful' : 'Connection failed' })
+  }
+
+  static async trustHostKey(req: Request, res: Response) {
+    const { fingerprint } = req.body as TrustHostKeyBody
+    const host = await HostService.trustHostKey(req.params.id as string, req.user!.id, fingerprint)
+    return res.ok({ host }, { message: 'Host key trusted' })
+  }
+
   static async deleteHost(req: Request, res: Response) {
     await HostService.deleteHost(req.params.id as string, req.user!.id)
     return res.ok(null, { message: 'Host deleted successfully' })

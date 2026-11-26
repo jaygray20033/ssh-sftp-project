@@ -28,8 +28,8 @@ export async function deleteHost(id: string): Promise<void> {
 }
 
 export async function testHost(id: string): Promise<TestHostResult> {
-  const { data } = await http.post<{ result: TestHostResult }>(`/hosts/${id}/test`)
-  return data.result
+  const { data } = await http.post<TestHostResult>(`/hosts/${id}/test`)
+  return data
 }
 
 export async function trustHostKey(id: string, fingerprint: string): Promise<Host> {

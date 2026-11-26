@@ -1,15 +1,12 @@
-import { Plus, Search, Server, Loader2, X } from 'lucide-react'
+import { Plus, Search, Server, Loader2, Tags, X } from 'lucide-react'
 import { useHosts } from './hooks'
 import { HostCard } from './components/HostCard'
 import { HostModal } from './components/HostModal'
 import { DeleteDialog } from './components/DeleteDialog'
-import { TrustHostModal } from './components/TrustHostModal'
+import { TestResultDialog } from './components/TestResultDialog'
 
 export default function HostsPage() {
-  const { hosts, total, isLoading, isError, search, setSearch, selectedTag, setSelectedTag, openCreateModal } =
-    useHosts()
-
-  const allTags = Array.from(new Set(hosts.flatMap((h) => h.tags))).sort()
+  const { hosts, total, tags, isLoading, isError, search, setSearch, tag, setTag, openCreateModal } = useHosts()
 
   return (
     <>
@@ -20,7 +17,7 @@ export default function HostsPage() {
               Hosts
             </h1>
             <p className='text-sm mt-0.5 font-medium' style={{ color: 'var(--color-muted)' }}>
-              Các máy chủ SSH/SFTP của bạn ({total})
+              Các máy chủ SSH của bạn ({total})
             </p>
           </div>
           <button
@@ -33,59 +30,49 @@ export default function HostsPage() {
           </button>
         </div>
 
-        <div className='space-y-3'>
-          <div className='relative'>
-            <Search
-              size={16}
-              className='absolute left-4 top-1/2 -translate-y-1/2'
-              style={{ color: 'var(--color-muted)' }}
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder='Tìm theo tên hoặc hostname...'
-              className='w-full pl-10 pr-4 py-2.5 rounded-xl text-sm font-medium outline-none'
-              style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)' }}
-            />
-          </div>
-
-          {(allTags.length > 0 || selectedTag) && (
-            <div className='flex items-center gap-2 flex-wrap'>
-              <span className='text-xs font-bold' style={{ color: 'var(--color-muted)' }}>
-                Lọc theo tag:
-              </span>
-              {selectedTag && !allTags.includes(selectedTag) && (
-                <button
-                  type='button'
-                  onClick={() => setSelectedTag('')}
-                  className='inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg text-white cursor-pointer'
-                  style={{ background: 'var(--color-primary)' }}
-                >
-                  #{selectedTag} <X size={12} />
-                </button>
-              )}
-              {allTags.map((tag) => {
-                const active = selectedTag === tag
-                return (
-                  <button
-                    key={tag}
-                    type='button'
-                    onClick={() => setSelectedTag(active ? '' : tag)}
-                    className='inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg cursor-pointer transition-all'
-                    style={
-                      active
-                        ? { background: 'var(--color-primary)', color: '#fff' }
-                        : { background: 'var(--color-surface)', border: '1px solid var(--color-border)' }
-                    }
-                  >
-                    #{tag}
-                    {active && <X size={12} />}
-                  </button>
-                )
-              })}
-            </div>
-          )}
+        <div className='relative'>
+          <Search
+            size={16}
+            className='absolute left-4 top-1/2 -translate-y-1/2'
+            style={{ color: 'var(--color-muted)' }}
+          />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder='Tìm theo tên hoặc hostname...'
+            className='w-full pl-10 pr-4 py-2.5 rounded-xl text-sm font-medium outline-none'
+            style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)' }}
+          />
         </div>
+
+        {tags.length > 0 && (
+          <div className='flex items-center gap-2 flex-wrap'>
+            <Tags size={14} style={{ color: 'var(--color-muted)' }} />
+            {tags.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTag(tag === t ? null : t)}
+                className='text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition-all duration-150'
+                style={{
+                  background: tag === t ? 'var(--color-primary)' : 'var(--color-surface)',
+                  color: tag === t ? '#fff' : 'var(--color-text)',
+                  border: `1.5px solid ${tag === t ? 'var(--color-primary)' : 'var(--color-border)'}`
+                }}
+              >
+                {t}
+              </button>
+            ))}
+            {tag && (
+              <button
+                onClick={() => setTag(null)}
+                className='flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-lg cursor-pointer'
+                style={{ color: 'var(--color-muted)' }}
+              >
+                <X size={12} /> Bỏ lọc
+              </button>
+            )}
+          </div>
+        )}
 
         {isLoading ? (
           <div className='flex items-center justify-center py-24'>
@@ -115,9 +102,9 @@ export default function HostsPage() {
             </div>
             <div>
               <p className='text-lg font-extrabold' style={{ color: 'var(--color-text)' }}>
-                {search || selectedTag ? 'Không có host phù hợp' : 'Chưa có host nào'}
+                {search || tag ? 'Không có host phù hợp' : 'Chưa có host nào'}
               </p>
-              {!search && !selectedTag && (
+              {!search && !tag && (
                 <p className='text-sm mt-1 max-w-xs' style={{ color: 'var(--color-muted)' }}>
                   Thêm máy chủ SSH đầu tiên để bắt đầu kết nối ngay trong trình duyệt.
                 </p>
@@ -135,7 +122,7 @@ export default function HostsPage() {
 
       <HostModal />
       <DeleteDialog />
-      <TrustHostModal />
+      <TestResultDialog />
     </>
   )
 }

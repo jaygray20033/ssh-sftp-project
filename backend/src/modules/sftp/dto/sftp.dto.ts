@@ -1,44 +1,58 @@
 import { z } from 'zod/v4'
 
-const safePathSchema = z
-  .string()
-  .max(4096, 'Path must not exceed 4096 characters')
-  .refine((val) => !val.includes('\0'), 'Path must not contain NUL bytes')
+import { normalizeSftpPath } from '../sftp-path'
 
-export const ListSftpQuerySchema = z.object({
-  path: safePathSchema.optional().default('')
+// Shared query: every SFTP endpoint takes the remote path this way.
+export const SftpPathQueryBaseSchema = z.object({
+  path: z
+    .string()
+    .optional()
+    .transform((val) => normalizeSftpPath(val))
 })
-export type ListSftpQuery = z.infer<typeof ListSftpQuerySchema>
 
-export const DownloadSftpQuerySchema = z.object({
-  path: safePathSchema.min(1, 'Path is required')
-})
-export type DownloadSftpQuery = z.infer<typeof DownloadSftpQuerySchema>
+export const SftpPathQueryExample = { path: 'docs' } satisfies z.input<typeof SftpPathQueryBaseSchema>
 
-export const UploadSftpQuerySchema = z.object({
-  path: safePathSchema.optional().default('')
-})
-export type UploadSftpQuery = z.infer<typeof UploadSftpQuerySchema>
+export const SftpPathQuerySchema = SftpPathQueryBaseSchema.meta({ example: SftpPathQueryExample })
 
-export const MkdirSftpBodySchema = z.object({
-  path: safePathSchema.min(1, 'Directory path is required')
+// DELETE query: directory removal can be recursive.
+export const DeleteSftpQueryBaseSchema = z.object({
+  path: z
+    .string()
+    .optional()
+    .transform((val) => normalizeSftpPath(val)),
+  recursive: z.stringbool().default(false)
 })
-export type MkdirSftpBody = z.infer<typeof MkdirSftpBodySchema>
 
-export const RenameSftpBodySchema = z.object({
-  from: safePathSchema.min(1, 'Source path is required'),
-  to: safePathSchema.min(1, 'Destination path is required')
-})
-export type RenameSftpBody = z.infer<typeof RenameSftpBodySchema>
+export const DeleteSftpQueryExample = { path: 'docs/old.txt', recursive: 'false' } satisfies z.input<
+  typeof DeleteSftpQueryBaseSchema
+>
 
-export const DeleteSftpQuerySchema = z.object({
-  path: safePathSchema.min(1, 'Path is required'),
-  recursive: z
-    .preprocess((val) => {
-      if (typeof val === 'boolean') return val
-      if (typeof val === 'string') return val.toLowerCase() === 'true' || val === '1'
-      return false
-    }, z.boolean())
-    .default(false)
+export const DeleteSftpQuerySchema = DeleteSftpQueryBaseSchema.meta({ example: DeleteSftpQueryExample })
+
+// PATCH /rename body: `from` and `to` are both relative to the home directory.
+const renamePath = z.string().transform((val) => normalizeSftpPath(val))
+
+export const RenameSftpBodyBaseSchema = z.object({
+  from: renamePath,
+  to: renamePath
 })
+
+export const RenameSftpBodyExample = { from: 'old.txt', to: 'docs/new.txt' } satisfies z.input<
+  typeof RenameSftpBodyBaseSchema
+>
+
+export const RenameSftpBodySchema = RenameSftpBodyBaseSchema.meta({ example: RenameSftpBodyExample })
+
+// POST /mkdir body.
+export const MkdirSftpBodyBaseSchema = z.object({
+  path: renamePath
+})
+
+export const MkdirSftpBodyExample = { path: 'docs/archive' } satisfies z.input<typeof MkdirSftpBodyBaseSchema>
+
+export const MkdirSftpBodySchema = MkdirSftpBodyBaseSchema.meta({ example: MkdirSftpBodyExample })
+
+export type SftpPathQuery = z.infer<typeof SftpPathQuerySchema>
 export type DeleteSftpQuery = z.infer<typeof DeleteSftpQuerySchema>
+export type RenameSftpBody = z.infer<typeof RenameSftpBodySchema>
+export type MkdirSftpBody = z.infer<typeof MkdirSftpBodySchema>

@@ -1,79 +1,80 @@
-import { Request, Response } from 'express'
+import { Request, Response, NextFunction } from 'express'
 
-import {
-  DeleteSftpQuerySchema,
-  DownloadSftpQuerySchema,
-  ListSftpQuerySchema,
-  MkdirSftpBody,
-  RenameSftpBody,
-  UploadSftpQuerySchema
-} from './dto'
-import SftpService, { mapSftpError } from './sftp.service'
+import { BadRequestError } from '@common/errors'
+
+import HostService from '@modules/hosts/host.service'
+
+import { RenameSftpBodySchema, MkdirSftpBodySchema, SftpPathQuerySchema, DeleteSftpQuerySchema } from './dto'
+import SftpService from './sftp.service'
+
+// SFTP paths are relative to the SSH user's home; "." means home.
+const home = (path: string) => (path === '.' ? '' : path)
 
 class SftpController {
-  static async list(req: Request, res: Response) {
-    const query = ListSftpQuerySchema.parse(req.query)
-    const listing = await SftpService.list(req.params.id as string, req.user!.id, query.path)
-    return res.ok(listing, { message: 'Directory listing retrieved successfully' })
+  /** Ownership like B03 + the host key must be trusted before any SFTP call. */
+  private static async getTrustedHost(id: string, userId: string) {
+    const host = await HostService.getOwnedHost(id, userId)
+    if (!host.hostKeyFingerprint) {
+      // Client checks this code and tells the user to run a connection test first.
+      throw new BadRequestError(
+        'HOST_KEY_UNVERIFIED: run a connection test or terminal session first and trust the host key'
+      )
+    }
+    return host
   }
 
-  static async download(req: Request, res: Response) {
-    const query = DownloadSftpQuerySchema.parse(req.query)
-    const { stream, filename, size, close } = await SftpService.openDownloadStream(
-      req.params.id as string,
-      req.user!.id,
-      query.path
-    )
+  static async list(req: Request, res: Response) {
+    const { path } = SftpPathQuerySchema.parse(req.query)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    const result = await SftpService.list(host, path)
+    return res.ok({ ...result, path: home(result.path) }, { message: 'Directory listing retrieved' })
+  }
 
-    const encodedFilename = encodeURIComponent(filename)
+  static async download(req: Request, res: Response, next: NextFunction) {
+    const { path } = SftpPathQuerySchema.parse(req.query)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    const { stream, size, fileName } = await SftpService.openReadStream(host, path)
+
     res.setHeader('Content-Type', 'application/octet-stream')
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${filename.replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodedFilename}`
-    )
-    if (size >= 0) {
-      res.setHeader('Content-Length', String(size))
-    }
-
-    res.once('close', close)
-    stream.once('error', (err) => {
-      close()
-      if (!res.headersSent) {
-        const mapped = mapSftpError(err)
-        res.fail({ statusCode: mapped.statusCode, message: mapped.message, errors: mapped.errors })
-      } else {
-        res.destroy(err)
-      }
-    })
-
+    res.setHeader('Content-Length', String(size))
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/["\\]/g, '_')}"`)
     stream.pipe(res)
+    stream.on('error', (err) => {
+      if (res.headersSent) res.destroy()
+      else next(err)
+    })
   }
 
   static async upload(req: Request, res: Response) {
-    const query = UploadSftpQuerySchema.parse(req.query)
-    const rawFiles = req.files
-    const files: Express.Multer.File[] = Array.isArray(rawFiles) ? rawFiles : req.file ? [req.file] : []
+    const { path } = SftpPathQuerySchema.parse(req.query)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    const file = req.file!
 
-    const result = await SftpService.uploadFiles(req.params.id as string, req.user!.id, query.path, files)
-    return res.created(result, { message: 'Files uploaded successfully' })
-  }
-
-  static async mkdir(req: Request, res: Response) {
-    const body = req.body as MkdirSftpBody
-    const result = await SftpService.mkdir(req.params.id as string, req.user!.id, body.path)
-    return res.created(result, { message: 'Directory created successfully' })
+    // Path is a directory: the file keeps its own name inside it.
+    const target = path === '.' ? file.originalname : `${path}/${file.originalname}`
+    await SftpService.upload(host, file.path, target)
+    return res.ok({ path: target }, { message: 'File uploaded successfully' })
   }
 
   static async rename(req: Request, res: Response) {
-    const body = req.body as RenameSftpBody
-    const result = await SftpService.rename(req.params.id as string, req.user!.id, body.from, body.to)
-    return res.ok(result, { message: 'Entry renamed successfully' })
+    const { from, to } = RenameSftpBodySchema.parse(req.body)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    await SftpService.rename(host, home(from), home(to))
+    return res.ok(null, { message: 'Renamed successfully' })
+  }
+
+  static async mkdir(req: Request, res: Response) {
+    const { path } = MkdirSftpBodySchema.parse(req.body)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    await SftpService.mkdir(host, home(path))
+    return res.ok({ path }, { message: 'Directory created' })
   }
 
   static async remove(req: Request, res: Response) {
-    const query = DeleteSftpQuerySchema.parse(req.query)
-    const result = await SftpService.remove(req.params.id as string, req.user!.id, query.path, query.recursive)
-    return res.ok(result, { message: 'Entry deleted successfully' })
+    const { path, recursive } = DeleteSftpQuerySchema.parse(req.query)
+    const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
+    await SftpService.remove(host, home(path), recursive)
+    return res.ok(null, { message: 'Deleted successfully' })
   }
 }
 

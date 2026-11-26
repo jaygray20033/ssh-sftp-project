@@ -2,7 +2,7 @@ import { z } from 'zod/v4'
 
 import { registry } from '@docs/registry'
 
-import { AuthType } from '@common/constants/host.constant'
+import { AuthType, SshErrorCode } from '@common/constants/host.constant'
 
 import { CreateHostBodySchema } from '@modules/hosts/dto/create-host.dto'
 import { ListHostsQuerySchema } from '@modules/hosts/dto/list-hosts.dto'
@@ -32,6 +32,11 @@ const HostSchema = registry.register(
     tags: z.array(z.string()).meta({ example: ['dev'] }),
     hasSecret: z.boolean().meta({ example: true, description: 'Secrets are never returned, only this flag' }),
     hasPassphrase: z.boolean().meta({ example: false }),
+    // In-memory TCP health of the SSH port.
+    status: z.enum(['up', 'down', 'unknown']).meta({ example: 'unknown' }),
+    lastCheckedAt: z.iso.datetime().nullable().meta({ example: null }),
+    // Opt-in asciicast recording of terminal sessions.
+    recordSessions: z.boolean().meta({ example: false }),
     hostKeyFingerprint: z.string().nullable().meta({ example: null }),
     lastConnectedAt: z.iso.datetime().nullable().meta({ example: null }),
     createdAt: z.iso.datetime(),
@@ -161,12 +166,17 @@ const TestHostResultSchema = registry.register(
   'TestHostResult',
   z.object({
     ok: z.boolean().meta({ example: true }),
+    fingerprint: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({ example: 'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s' }),
+    latencyMs: z.number().optional().meta({ example: 120 }),
     code: z
-      .enum(['OK', 'AUTH_FAILED', 'TIMEOUT', 'REFUSED', 'HOST_KEY_CHANGED', 'HOST_KEY_UNVERIFIED'])
-      .meta({ example: 'OK' }),
-    fingerprint: z.string().nullable().meta({ example: 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU' }),
-    latencyMs: z.number().meta({ example: 42 }),
-    message: z.string().optional().meta({ example: 'Host key has not been verified yet' })
+      .enum(Object.values(SshErrorCode) as [SshErrorCode, ...SshErrorCode[]])
+      .optional()
+      .meta({ description: 'Only when ok is false' }),
+    message: z.string().optional()
   })
 )
 
@@ -174,25 +184,25 @@ registry.registerPath({
   method: 'post',
   path: '/hosts/{id}/test',
   tags: ['Hosts'],
-  summary: 'Test SSH connection and verify host key',
+  summary: 'Test the SSH connection',
+  description:
+    'Connects, runs `echo ok` and returns the result. SSH-level failures come back with `ok: false` and a `code` ' +
+    '(AUTH_FAILED, TIMEOUT, REFUSED, HOST_KEY_CHANGED, HOST_KEY_UNVERIFIED, CONNECTION_FAILED). ' +
+    'For the two host key codes, `fingerprint` is the key the server presented. Limited to 10 requests per minute per user.',
   security,
   request: { params: hostIdParam },
   responses: {
     200: {
-      description: 'SSH connection test result',
+      description: 'Test result',
       content: {
         'application/json': {
-          schema: successWrapper(
-            z.object({ result: TestHostResultSchema }),
-            '/hosts/{id}/test',
-            200,
-            'SSH connection succeeded'
-          )
+          schema: successWrapper(TestHostResultSchema, '/hosts/{id}/test', 200, 'Connection successful')
         }
       }
     },
     401: unauthorizedResponse('Missing or invalid access token'),
-    404: notFound
+    404: notFound,
+    429: errorResponse(429, 'Too many tests', 'Too Many Requests')
   }
 })
 
@@ -200,23 +210,20 @@ registry.registerPath({
   method: 'post',
   path: '/hosts/{id}/trust-host-key',
   tags: ['Hosts'],
-  summary: 'Trust observed SHA256 host key fingerprint',
+  summary: 'Trust the host key seen in the last test',
+  description: 'Only accepts the fingerprint returned by the most recent test (valid for 10 minutes).',
   security,
   request: { params: hostIdParam, ...jsonBody(TrustHostKeyBodySchema) },
   responses: {
     200: {
-      description: 'Host key trusted',
+      description: 'Host key saved',
       content: {
         'application/json': {
-          schema: successWrapper(
-            z.object({ host: HostSchema }),
-            '/hosts/{id}/trust-host-key',
-            200,
-            'Host key fingerprint trusted successfully'
-          )
+          schema: successWrapper(z.object({ host: HostSchema }), '/hosts/{id}/trust-host-key', 200, 'Host key trusted')
         }
       }
     },
+    400: errorResponse(400, 'No matching fingerprint from a recent test', 'Bad Request'),
     401: unauthorizedResponse('Missing or invalid access token'),
     404: notFound,
     422: validationErrorResponse()

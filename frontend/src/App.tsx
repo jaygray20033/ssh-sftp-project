@@ -17,7 +17,10 @@ import CallbackPage from './pages/auth/callback'
 
 import DashboardPage from './pages/dashboard'
 import HostsPage from './pages/hosts'
+import HostDetailPage from './pages/hosts/detail'
+import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
+import ReplayPage from './pages/replay'
 import SettingsPage from './pages/settings'
 import NotFoundPage from './pages/not-found'
 
@@ -90,6 +93,26 @@ function App() {
           }
         />
         <Route
+          path='/hosts/:hostId'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <HostDetailPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/terminal'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <TerminalPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path='/files'
           element={
             <ProtectedRoute>
@@ -105,6 +128,16 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <FilesPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/sessions/:id/replay'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <ReplayPage />
               </AppLayout>
             </ProtectedRoute>
           }

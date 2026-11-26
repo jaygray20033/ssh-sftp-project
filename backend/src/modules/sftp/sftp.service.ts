@@ -1,376 +1,227 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
+import { Readable } from 'node:stream'
 
-import { BadRequestError, ConflictError } from '@common/errors'
+import { Client, SFTPWrapper } from 'ssh2'
 
-import HostService from '@modules/hosts/host.service'
-import SshService from '@modules/hosts/ssh.service'
+import logger from '@common/config/logger'
+import { SshErrorCode } from '@common/constants'
+import { ForbiddenError, BadRequestError, ConflictError, NotFoundError, AppError } from '@common/errors'
 
-import {
-  formatPosixPermissions,
-  getEntryTypeFromMode,
-  mapSftpError,
-  resolvePosixPath,
-  SftpEntryType
-} from './sftp-path.util'
+import SshService, { SshError } from '@modules/hosts/ssh.service'
 
-import type { Readable } from 'node:stream'
-import type { Client, SFTPWrapper, Stats } from 'ssh2'
+import { Host } from '@entities/host.entity'
 
-export { mapSftpError }
+import { basename } from './sftp-path'
 
-export interface SftpEntry {
+type EntryType = 'file' | 'directory' | 'symlink' | 'other'
+
+export type SftpEntry = {
   name: string
-  path: string
-  type: SftpEntryType
+  type: EntryType
   size: number
-  mtime: number
-  mode: number
+  modifiedAt: string
   permissions: string
+  // Owner from the "ls -l" long format (may be empty on unusual servers).
+  owner: string
 }
 
-export interface SftpListResult {
-  cwd: string
-  homeDir: string
-  entries: SftpEntry[]
+type SftpNameEntry = { filename: string; longname: string; attrs: { size: number; mtime: number } }
+
+const typeFromLongname = (longname: string): EntryType => {
+  const kind = longname[0]
+  if (kind === 'd') return 'directory'
+  if (kind === 'l') return 'symlink'
+  if (kind === '-') return 'file'
+  return 'other'
 }
 
-export interface SftpDownloadStreamResult {
-  stream: Readable
-  filename: string
-  size: number
-  close: () => void
+// ─── Error mapping: missing → 404, permission → 403, everything else → 502 ──
+// ssh2 SFTP errors carry numeric status codes (2 = no such file, 3 = permission denied).
+
+const toHttpError = (err: unknown): unknown => {
+  const code = (err as { code?: string | number }).code
+  if (code === 2 || code === 'ENOENT') return new NotFoundError('No such file or directory')
+  if (code === 3 || code === 'EACCES' || code === 'EPERM') return new ForbiddenError('Permission denied')
+  if (code === 'ENOTEMPTY') return new BadRequestError('Directory not empty')
+  if (code === 'EEXIST') return new ConflictError('Already exists')
+  if (err instanceof AppError) return err
+  // Never leak the underlying SSH error details to the client.
+  return new SshError(SshErrorCode.CONNECTION_FAILED, 'SFTP operation failed')
 }
 
-function promisifySftp(client: Client): Promise<SFTPWrapper> {
-  return new Promise((resolve, reject) => {
-    client.sftp((err, sftp) => {
-      if (err) return reject(err)
-      resolve(sftp)
-    })
+const sftpCall = <T>(run: (cb: (err: Error | null | undefined, value: T) => void) => void): Promise<T> =>
+  new Promise((resolve, reject) => {
+    run((err, value) => (err ? reject(err) : resolve(value)))
   })
-}
 
-function sftpRealpath(sftp: SFTPWrapper, target: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    sftp.realpath(target, (err, absPath) => {
-      if (err) return reject(err)
-      resolve(absPath)
-    })
-  })
-}
+// ─── Small connection cache: one SSH channel per (userId, hostId), closed when idle ──
 
-function sftpReaddir(
-  sftp: SFTPWrapper,
-  dirPath: string
-): Promise<Array<{ filename: string; longname: string; attrs: Stats }>> {
-  return new Promise((resolve, reject) => {
-    sftp.readdir(dirPath, (err, list) => {
-      if (err) return reject(err)
-      resolve(list)
-    })
-  })
-}
+const SFTP_IDLE_CLOSE_MS = 60_000
+const SFTP_SWEEP_INTERVAL_MS = 15_000
 
-function sftpStat(sftp: SFTPWrapper, targetPath: string): Promise<Stats> {
-  return new Promise((resolve, reject) => {
-    sftp.stat(targetPath, (err, stats) => {
-      if (err) return reject(err)
-      resolve(stats)
-    })
-  })
-}
+type PooledConnection = { client: Client; sftp: SFTPWrapper; lastUsed: number }
+const pool = new Map<string, PooledConnection>()
+const poolKey = (host: Host) => `${host.userId}:${host.id}`
 
-function sftpLstat(sftp: SFTPWrapper, targetPath: string): Promise<Stats> {
-  return new Promise((resolve, reject) => {
-    sftp.lstat(targetPath, (err, stats) => {
-      if (err) return reject(err)
-      resolve(stats)
-    })
-  })
-}
+let sweeper: NodeJS.Timeout | undefined
 
-function sftpMkdir(sftp: SFTPWrapper, dirPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sftp.mkdir(dirPath, (err) => {
-      if (err) return reject(err)
-      resolve()
-    })
-  })
-}
-
-function sftpRename(sftp: SFTPWrapper, fromPath: string, toPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sftp.rename(fromPath, toPath, (err) => {
-      if (err) return reject(err)
-      resolve()
-    })
-  })
-}
-
-function sftpUnlink(sftp: SFTPWrapper, filePath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sftp.unlink(filePath, (err) => {
-      if (err) return reject(err)
-      resolve()
-    })
-  })
-}
-
-function sftpRmdir(sftp: SFTPWrapper, dirPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sftp.rmdir(dirPath, (err) => {
-      if (err) return reject(err)
-      resolve()
-    })
-  })
-}
-
-async function removeRecursive(sftp: SFTPWrapper, targetPath: string, depth = 0): Promise<void> {
-  if (depth > 32) {
-    throw new BadRequestError('Maximum directory recursion depth exceeded')
+const evict = (key: string) => {
+  const pooled = pool.get(key)
+  if (!pooled) return
+  pool.delete(key)
+  pooled.sftp.removeAllListeners()
+  if (pooled.client) {
+    pooled.client.removeAllListeners()
+    // ssh2 crashes the process on an unhandled 'error' event, so keep one while ending.
+    pooled.client.on('error', () => {})
+    pooled.client.end()
   }
-  const stats = await sftpLstat(sftp, targetPath)
-  const entryType = getEntryTypeFromMode(stats.mode)
+}
 
-  if (entryType === 'directory') {
-    const children = await sftpReaddir(sftp, targetPath)
-    for (const child of children) {
-      if (child.filename === '.' || child.filename === '..') continue
-      const childPath = path.posix.join(targetPath, child.filename)
-      await removeRecursive(sftp, childPath, depth + 1)
+const ensureSweeper = () => {
+  if (sweeper) return
+  sweeper = setInterval(() => {
+    const now = Date.now()
+    for (const [key, pooled] of pool) {
+      if (now - pooled.lastUsed > SFTP_IDLE_CLOSE_MS) evict(key)
     }
-    await sftpRmdir(sftp, targetPath)
-  } else {
-    await sftpUnlink(sftp, targetPath)
-  }
+  }, SFTP_SWEEP_INTERVAL_MS)
+  sweeper.unref()
 }
 
 class SftpService {
-  private static async withSftp<T>(
-    hostId: string,
-    userId: string,
-    fn: (sftp: SFTPWrapper, homeDir: string) => Promise<T>
-  ): Promise<T> {
-    const host = await HostService.getOwnedHost(hostId, userId)
-    if (!host.hostKeyFingerprint) {
-      throw new ConflictError(
-        'Host key has not been verified yet (HOST_KEY_UNVERIFIED). Please test and trust the host key first.',
-        [
-          {
-            field: 'hostKeyFingerprint',
-            message: 'Host key has not been verified yet. Please test and trust the host key first.',
-            code: 'HOST_KEY_UNVERIFIED'
-          }
-        ]
-      )
+  /** Reuses a warm connection (≤60s idle) instead of reconnecting per request. */
+  private static async acquire(host: Host): Promise<SFTPWrapper> {
+    const key = poolKey(host)
+    const pooled = pool.get(key)
+    if (pooled) {
+      pooled.lastUsed = Date.now()
+      return pooled.sftp
     }
 
-    let client: Client | null = null
-    try {
-      const conn = await SshService.connect(host)
-      client = conn.client
-      const sftp = await promisifySftp(client)
-      const homeDir = await sftpRealpath(sftp, '.').catch(() => '/')
-      const result = await fn(sftp, homeDir)
-      await HostService.touchLastConnected(hostId, userId).catch(() => undefined)
-      return result
-    } catch (err) {
-      throw mapSftpError(err)
-    } finally {
-      if (client) {
-        try {
-          client.end()
-        } catch {
-          // ignore cleanup error
-        }
-      }
-    }
-  }
+    // SshService.connect enforces the SSRF guard and the trusted host key.
+    const client = await SshService.connect(host)
+    const sftp = await sftpCall<SFTPWrapper>((cb) => client.sftp(cb))
 
-  static async list(hostId: string, userId: string, requestedPath?: string): Promise<SftpListResult> {
-    return this.withSftp(hostId, userId, async (sftp, homeDir) => {
-      const targetPath = resolvePosixPath(requestedPath, homeDir)
-      const rawEntries = await sftpReaddir(sftp, targetPath)
-
-      const entries: SftpEntry[] = rawEntries
-        .filter((item) => item.filename !== '.' && item.filename !== '..')
-        .map((item) => {
-          const mode = item.attrs.mode ?? 0
-          return {
-            name: item.filename,
-            path: path.posix.join(targetPath, item.filename),
-            type: getEntryTypeFromMode(mode),
-            size: item.attrs.size ?? 0,
-            mtime: (item.attrs.mtime ?? 0) * 1000,
-            mode,
-            permissions: formatPosixPermissions(mode)
-          }
-        })
-        .sort((a, b) => {
-          const aIsDir = a.type === 'directory' ? 0 : 1
-          const bIsDir = b.type === 'directory' ? 0 : 1
-          if (aIsDir !== bIsDir) return aIsDir - bIsDir
-          return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-        })
-
-      return {
-        cwd: targetPath,
-        homeDir,
-        entries
-      }
+    const entry: PooledConnection = { client, sftp, lastUsed: Date.now() }
+    pool.set(key, entry)
+    sftp.on('close', () => evict(key))
+    sftp.on('error', (err: Error) => {
+      logger.warn({ hostId: host.id, err: err.message }, 'SFTP connection error')
+      evict(key)
     })
+    client.on('close', () => evict(key))
+
+    ensureSweeper()
+    return sftp
   }
 
-  static async openDownloadStream(
-    hostId: string,
-    userId: string,
-    requestedPath: string
-  ): Promise<SftpDownloadStreamResult> {
-    const host = await HostService.getOwnedHost(hostId, userId)
-    if (!host.hostKeyFingerprint) {
-      throw new ConflictError(
-        'Host key has not been verified yet (HOST_KEY_UNVERIFIED). Please test and trust the host key first.',
-        [
-          {
-            field: 'hostKeyFingerprint',
-            message: 'Host key has not been verified yet. Please test and trust the host key first.',
-            code: 'HOST_KEY_UNVERIFIED'
-          }
-        ]
-      )
-    }
-
-    let client: Client | null = null
+  static async list(host: Host, remotePath: string): Promise<{ path: string; entries: SftpEntry[] }> {
     try {
-      const conn = await SshService.connect(host)
-      client = conn.client
-      const sftp = await promisifySftp(client)
-      const homeDir = await sftpRealpath(sftp, '.').catch(() => '/')
-      const targetPath = resolvePosixPath(requestedPath, homeDir)
-      const stats = await sftpStat(sftp, targetPath)
-
-      if (getEntryTypeFromMode(stats.mode) === 'directory') {
-        throw new BadRequestError('Cannot download a directory directly')
-      }
-
-      const stream = sftp.createReadStream(targetPath)
-      const activeClient = client
-      const close = () => {
-        try {
-          activeClient.end()
-        } catch {
-          // ignore
+      const sftp = await this.acquire(host)
+      const names = await sftpCall<SftpNameEntry[]>((cb) => sftp.readdir(remotePath === '.' ? '.' : remotePath, cb))
+      const entries = names.map((name) => {
+        const tokens = name.longname.trim().split(/\s+/)
+        return {
+          name: name.filename,
+          type: typeFromLongname(name.longname),
+          size: name.attrs.size,
+          modifiedAt: new Date(name.attrs.mtime * 1000).toISOString(),
+          // First token of the long format, e.g. "drwxr-xr-x".
+          permissions: tokens[0] ?? '',
+          // "ls -l" columns: perms links owner group — owner is the 3rd token.
+          owner: tokens[2] ?? ''
         }
-      }
-
-      stream.once('close', close)
-      stream.once('error', close)
-
-      return {
-        stream,
-        filename: path.posix.basename(targetPath) || 'download',
-        size: stats.size ?? 0,
-        close
-      }
-    } catch (err) {
-      if (client) {
-        try {
-          client.end()
-        } catch {
-          // ignore
-        }
-      }
-      throw mapSftpError(err)
-    }
-  }
-
-  static async uploadFiles(
-    hostId: string,
-    userId: string,
-    requestedDir: string | undefined,
-    files: Express.Multer.File[]
-  ): Promise<{ targetDir: string; uploaded: string[] }> {
-    if (!files || files.length === 0) {
-      throw new BadRequestError('At least one file is required for upload')
-    }
-
-    try {
-      return await this.withSftp(hostId, userId, async (sftp, homeDir) => {
-        const targetDir = resolvePosixPath(requestedDir, homeDir)
-        const uploaded: string[] = []
-
-        for (const file of files) {
-          const safeFileName = path.posix.basename(file.originalname.replace(/\\/g, '/')).trim()
-          if (!safeFileName || safeFileName === '.' || safeFileName === '..' || safeFileName.includes('\0')) {
-            throw new BadRequestError('Invalid uploaded filename')
-          }
-
-          const remoteFilePath = path.posix.join(targetDir, safeFileName)
-          const readStream = fs.createReadStream(file.path)
-          const writeStream = sftp.createWriteStream(remoteFilePath)
-          await pipeline(readStream, writeStream)
-          uploaded.push(remoteFilePath)
-        }
-
-        return { targetDir, uploaded }
       })
-    } finally {
-      // Always clean up temporary uploaded files on disk
-      await Promise.allSettled(files.map((f) => fs.promises.unlink(f.path)))
+      // Directories first, then a case-insensitive name sort.
+      entries.sort((a, b) => {
+        const dirDiff = Number(b.type === 'directory') - Number(a.type === 'directory')
+        return dirDiff !== 0 ? dirDiff : a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      })
+      return { path: remotePath, entries }
+    } catch (err) {
+      throw toHttpError(err)
     }
   }
 
-  static async mkdir(hostId: string, userId: string, requestedPath: string): Promise<{ path: string }> {
-    return this.withSftp(hostId, userId, async (sftp, homeDir) => {
-      const targetPath = resolvePosixPath(requestedPath, homeDir)
-      await sftpMkdir(sftp, targetPath)
-      return { path: targetPath }
-    })
+  static async openReadStream(
+    host: Host,
+    remotePath: string
+  ): Promise<{ stream: Readable; size: number; fileName: string }> {
+    try {
+      const sftp = await this.acquire(host)
+      const stats = await sftpCall<{ size: number }>((cb) => sftp.stat(remotePath, cb))
+      return { stream: sftp.createReadStream(remotePath), size: stats.size, fileName: basename(remotePath) }
+    } catch (err) {
+      throw toHttpError(err)
+    }
   }
 
-  static async rename(
-    hostId: string,
-    userId: string,
-    fromPath: string,
-    toPath: string
-  ): Promise<{ from: string; to: string }> {
-    return this.withSftp(hostId, userId, async (sftp, homeDir) => {
-      const resolvedFrom = resolvePosixPath(fromPath, homeDir)
-      const resolvedTo = resolvePosixPath(toPath, homeDir)
-      await sftpRename(sftp, resolvedFrom, resolvedTo)
-      return { from: resolvedFrom, to: resolvedTo }
-    })
+  /** Uploads a local temp file, then always removes the temp file. */
+  static async upload(host: Host, localPath: string, remotePath: string): Promise<void> {
+    try {
+      const sftp = await this.acquire(host)
+      await sftpCall<void>((cb) => sftp.fastPut(localPath, remotePath, cb))
+    } catch (err) {
+      throw toHttpError(err)
+    } finally {
+      await fs.promises.unlink(localPath).catch(() => {})
+    }
   }
 
-  static async remove(
-    hostId: string,
-    userId: string,
-    requestedPath: string,
-    recursive: boolean
-  ): Promise<{ path: string }> {
-    return this.withSftp(hostId, userId, async (sftp, homeDir) => {
-      const targetPath = resolvePosixPath(requestedPath, homeDir)
-      if (targetPath === '/') {
-        throw new BadRequestError('Refusing to delete the root directory')
+  static async rename(host: Host, from: string, to: string): Promise<void> {
+    try {
+      const sftp = await this.acquire(host)
+      await sftpCall<void>((cb) => sftp.rename(from, to, cb))
+    } catch (err) {
+      throw toHttpError(err)
+    }
+  }
+
+  static async mkdir(host: Host, remotePath: string): Promise<void> {
+    try {
+      const sftp = await this.acquire(host)
+      // OpenSSH reports "already exists" as a plain failure (code 4), so check first
+      // and answer 409 instead of a generic 502.
+      const exists = await sftpCall<boolean>((cb) => sftp.stat(remotePath, (err) => cb(null, !err)))
+      if (exists) throw new ConflictError('Already exists')
+      await sftpCall<void>((cb) => sftp.mkdir(remotePath, cb))
+    } catch (err) {
+      throw toHttpError(err)
+    }
+  }
+
+  /** Removes a file, or a directory (recursively when requested). */
+  static async remove(host: Host, remotePath: string, recursive: boolean): Promise<void> {
+    try {
+      const sftp = await this.acquire(host)
+      const stats = await sftpCall<{ isDirectory: () => boolean }>((cb) => sftp.lstat(remotePath, cb))
+      if (!stats.isDirectory()) {
+        await sftpCall<void>((cb) => sftp.unlink(remotePath, cb))
+        return
+      }
+      if (!recursive) {
+        await sftpCall<void>((cb) => sftp.rmdir(remotePath, cb))
+        return
       }
 
-      const stats = await sftpLstat(sftp, targetPath)
-      const entryType = getEntryTypeFromMode(stats.mode)
-
-      if (entryType === 'directory') {
-        if (recursive) {
-          await removeRecursive(sftp, targetPath)
-        } else {
-          await sftpRmdir(sftp, targetPath)
-        }
-      } else {
-        await sftpUnlink(sftp, targetPath)
+      // No recursive delete in SFTP: walk the tree top-down.
+      const names = await sftpCall<SftpNameEntry[]>((cb) => sftp.readdir(remotePath, cb))
+      for (const name of names) {
+        const child = `${remotePath === '.' ? '' : remotePath + '/'}${name.filename}`
+        await this.remove(host, child, true)
       }
+      await sftpCall<void>((cb) => sftp.rmdir(remotePath, cb))
+    } catch (err) {
+      throw toHttpError(err)
+    }
+  }
 
-      return { path: targetPath }
-    })
+  /** Called on graceful shutdown: closes every pooled connection. */
+  static closeAll(): void {
+    if (sweeper) clearInterval(sweeper)
+    sweeper = undefined
+    for (const key of [...pool.keys()]) evict(key)
   }
 }
 

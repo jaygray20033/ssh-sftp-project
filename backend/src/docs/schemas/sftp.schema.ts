@@ -4,238 +4,193 @@ import { registry } from '@docs/registry'
 
 import {
   DeleteSftpQuerySchema,
-  DownloadSftpQuerySchema,
-  ListSftpQuerySchema,
   MkdirSftpBodySchema,
   RenameSftpBodySchema,
-  UploadSftpQuerySchema
+  SftpPathQuerySchema
 } from '@modules/sftp/dto'
 
 import {
+  badRequestResponse,
   conflictResponse,
   errorResponse,
+  forbiddenResponse,
   jsonBody,
+  notFoundResponse,
   successWrapper,
-  unauthorizedResponse,
-  validationErrorResponse
+  unauthorizedResponse
 } from './shared'
 
 const uuidExample = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
-const hostIdParam = z.object({ id: z.uuid().meta({ example: uuidExample }) })
 const security = [{ bearerAuth: [] }]
-const notFound = errorResponse(404, 'Host or remote path not found', 'Not Found')
-const forbidden = errorResponse(403, 'Permission denied on remote host', 'Forbidden')
-const badGateway = errorResponse(502, 'Remote SFTP operation failed', 'Bad Gateway')
+const hostIdParam = z.object({ id: z.uuid().meta({ example: uuidExample }) })
+const base = '/hosts/{id}/sftp'
+
+const sftpErrors = () => ({
+  400: badRequestResponse(
+    'Invalid path, or HOST_KEY_UNVERIFIED — run a connection test or terminal session first and trust the host key'
+  ),
+  401: unauthorizedResponse('Missing or invalid access token'),
+  403: forbiddenResponse('Permission denied on the SSH server'),
+  404: notFoundResponse("Host, path, or (another user's) host not found"),
+  502: errorResponse(502, 'SSH/SFTP operation failed', 'Bad Gateway')
+})
 
 const SftpEntrySchema = registry.register(
   'SftpEntry',
   z.object({
-    name: z.string().meta({ example: 'nginx.conf' }),
-    path: z.string().meta({ example: '/etc/nginx/nginx.conf' }),
-    type: z.enum(['directory', 'file', 'symlink', 'other']).meta({ example: 'file' }),
-    size: z.number().meta({ example: 2048 }),
-    mtime: z.number().meta({ example: 1730000000000 }),
-    mode: z.number().meta({ example: 33188 }),
-    permissions: z.string().meta({ example: '-rw-r--r--' })
-  })
-)
-
-const SftpListResponseSchema = registry.register(
-  'SftpListResponse',
-  z.object({
-    cwd: z.string().meta({ example: '/home/dev' }),
-    homeDir: z.string().meta({ example: '/home/dev' }),
-    entries: z.array(SftpEntrySchema)
+    name: z.string().meta({ example: 'readme.md' }),
+    type: z.enum(['file', 'directory', 'symlink', 'other']).meta({ example: 'file' }),
+    size: z.number().meta({ example: 1024 }),
+    modifiedAt: z.iso.datetime().meta({ example: '2026-01-15T10:30:00.000Z' }),
+    permissions: z.string().meta({ example: '-rw-r--r--' }),
+    owner: z.string().meta({ example: 'root' })
   })
 )
 
 registry.registerPath({
   method: 'get',
-  path: '/hosts/{id}/sftp/list',
+  path: `${base}/list`,
   tags: ['SFTP'],
-  summary: 'List remote directory entries (directories first, sorted by name)',
+  summary: 'List a directory (directories first)',
   security,
-  request: { params: hostIdParam, query: ListSftpQuerySchema },
+  request: { params: hostIdParam, query: SftpPathQuerySchema },
   responses: {
     200: {
-      description: 'Directory listing',
+      description: 'Directory entries',
       content: {
         'application/json': {
           schema: successWrapper(
-            SftpListResponseSchema,
-            '/hosts/{id}/sftp/list',
+            z.object({
+              path: z.string().meta({ example: 'docs' }),
+              entries: z.array(SftpEntrySchema)
+            }),
+            `${base}/list`,
             200,
-            'Directory listing retrieved successfully'
+            'OK'
           )
         }
       }
     },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    502: badGateway
+    ...sftpErrors()
   }
 })
 
 registry.registerPath({
   method: 'get',
-  path: '/hosts/{id}/sftp/download',
+  path: `${base}/download`,
   tags: ['SFTP'],
-  summary: 'Download a remote file as an attachment stream',
+  summary: 'Download a file (binary stream)',
+  description: 'Streams the file with Content-Disposition: attachment. Requires the host key to be trusted.',
   security,
-  request: { params: hostIdParam, query: DownloadSftpQuerySchema },
+  request: { params: hostIdParam, query: SftpPathQuerySchema },
   responses: {
     200: {
-      description: 'Binary file stream',
-      content: {
-        'application/octet-stream': {
-          schema: z.string().meta({ format: 'binary' })
-        }
-      }
+      description: 'File content',
+      content: { 'application/octet-stream': { schema: z.string().meta({ format: 'binary' }) } }
     },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    502: badGateway
+    ...sftpErrors()
   }
 })
 
 registry.registerPath({
   method: 'post',
-  path: '/hosts/{id}/sftp/upload',
+  path: `${base}/upload`,
   tags: ['SFTP'],
-  summary: 'Upload one or more files to a remote directory via multipart/form-data',
+  summary: 'Upload a file into a directory',
+  description:
+    'multipart/form-data with a single `file` field and `path` in the query string (target directory). ' +
+    `Max size: SFTP_MAX_UPLOAD_MB (default 100MB). The temp file is deleted after the transfer.`,
   security,
   request: {
     params: hostIdParam,
-    query: UploadSftpQuerySchema,
+    query: SftpPathQuerySchema,
     body: {
       required: true,
       content: {
         'multipart/form-data': {
-          schema: z.object({
-            files: z.any().meta({ description: 'One or more files to upload' })
-          })
+          schema: z.object({ file: z.string().meta({ format: 'binary', example: 'report.pdf' }) })
         }
       }
     }
   },
   responses: {
-    201: {
-      description: 'Files uploaded',
+    200: {
+      description: 'Uploaded path',
       content: {
         'application/json': {
           schema: successWrapper(
-            z.object({
-              targetDir: z.string().meta({ example: '/home/dev' }),
-              uploaded: z.array(z.string()).meta({ example: ['/home/dev/report.pdf'] })
-            }),
-            '/hosts/{id}/sftp/upload',
-            201,
-            'Files uploaded successfully'
+            z.object({ path: z.string().meta({ example: 'docs/report.pdf' }) }),
+            `${base}/upload`,
+            200,
+            'File uploaded successfully'
           )
         }
       }
     },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    502: badGateway
-  }
-})
-
-registry.registerPath({
-  method: 'post',
-  path: '/hosts/{id}/sftp/mkdir',
-  tags: ['SFTP'],
-  summary: 'Create a remote directory',
-  security,
-  request: { params: hostIdParam, ...jsonBody(MkdirSftpBodySchema) },
-  responses: {
-    201: {
-      description: 'Directory created',
-      content: {
-        'application/json': {
-          schema: successWrapper(
-            z.object({ path: z.string().meta({ example: '/home/dev/new-folder' }) }),
-            '/hosts/{id}/sftp/mkdir',
-            201,
-            'Directory created successfully'
-          )
-        }
-      }
-    },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    422: validationErrorResponse(),
-    502: badGateway
+    409: conflictResponse('Target file already exists'),
+    ...sftpErrors()
   }
 })
 
 registry.registerPath({
   method: 'patch',
-  path: '/hosts/{id}/sftp/rename',
+  path: `${base}/rename`,
   tags: ['SFTP'],
-  summary: 'Rename or move a remote file or directory',
+  summary: 'Rename or move an entry',
   security,
   request: { params: hostIdParam, ...jsonBody(RenameSftpBodySchema) },
   responses: {
     200: {
-      description: 'Entry renamed',
+      description: 'Renamed',
       content: {
-        'application/json': {
-          schema: successWrapper(
-            z.object({
-              from: z.string().meta({ example: '/home/dev/old.txt' }),
-              to: z.string().meta({ example: '/home/dev/new.txt' })
-            }),
-            '/hosts/{id}/sftp/rename',
-            200,
-            'Entry renamed successfully'
-          )
-        }
+        'application/json': { schema: successWrapper(z.null(), `${base}/rename`, 200, 'Renamed successfully') }
       }
     },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    422: validationErrorResponse(),
-    502: badGateway
+    ...sftpErrors()
   }
 })
 
 registry.registerPath({
   method: 'delete',
-  path: '/hosts/{id}/sftp',
+  path: base,
   tags: ['SFTP'],
-  summary: 'Delete a remote file or directory',
+  summary: 'Delete a file or directory',
+  description: 'Add `recursive=true` to delete a directory with all of its content.',
   security,
   request: { params: hostIdParam, query: DeleteSftpQuerySchema },
   responses: {
     200: {
-      description: 'Entry deleted',
+      description: 'Deleted',
+      content: {
+        'application/json': { schema: successWrapper(z.null(), base, 200, 'Deleted successfully') }
+      }
+    },
+    ...sftpErrors()
+  }
+})
+
+registry.registerPath({
+  method: 'post',
+  path: `${base}/mkdir`,
+  tags: ['SFTP'],
+  summary: 'Create a directory',
+  security,
+  request: { params: hostIdParam, ...jsonBody(MkdirSftpBodySchema) },
+  responses: {
+    200: {
+      description: 'Created directory path',
       content: {
         'application/json': {
           schema: successWrapper(
-            z.object({ path: z.string().meta({ example: '/home/dev/old.txt' }) }),
-            '/hosts/{id}/sftp',
+            z.object({ path: z.string().meta({ example: 'docs/archive' }) }),
+            `${base}/mkdir`,
             200,
-            'Entry deleted successfully'
+            'Directory created'
           )
         }
       }
     },
-    401: unauthorizedResponse('Missing or invalid access token'),
-    403: forbidden,
-    404: notFound,
-    409: conflictResponse('Host key has not been verified yet (HOST_KEY_UNVERIFIED)'),
-    422: validationErrorResponse(),
-    502: badGateway
+    409: conflictResponse('Directory already exists'),
+    ...sftpErrors()
   }
 })
