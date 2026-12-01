@@ -3,6 +3,15 @@ import 'dotenv/config'
 import env from '@common/config/env'
 import logger from '@common/config/logger'
 
+import HostHealthService from '@modules/hosts/host-health.service'
+import MetricsCollectorService from '@modules/metrics/metrics.collector'
+import { startMetricsRetentionJob } from '@modules/metrics/metrics.job'
+import PluginRoute from '@modules/plugins/plugin.route'
+import PluginService from '@modules/plugins/plugin.service'
+import { startSessionLogRetentionJob } from '@modules/sessions/session-log.job'
+import SftpService from '@modules/sftp/sftp.service'
+import { attachTerminalGateway, closeTerminalGateway } from '@modules/terminal/terminal.gateway'
+
 import AppDataSource from '@databases/data-source'
 
 import app from './app'
@@ -15,12 +24,28 @@ const bootstrap = async () => {
     logger.info(`Migrations applied: ${migrations.length}`)
   }
 
+  PluginService.load()
+  PluginService.registerRoutes(PluginRoute)
+
   const server = app.listen(env.PORT, () => {
     logger.info(`Server is running on port ${env.PORT}`)
   })
 
+  attachTerminalGateway(server)
+  const stopSessionLogRetentionJob = startSessionLogRetentionJob()
+  const stopHostHealthJob = HostHealthService.startJob()
+  const stopMetricsJob = MetricsCollectorService.startJob()
+  const stopMetricsRetentionJob = startMetricsRetentionJob()
+
   const gracefulShutdown = async (signal: string) => {
     logger.info(`${signal} received. Shutting down gracefully...`)
+
+    stopSessionLogRetentionJob()
+    stopHostHealthJob()
+    stopMetricsJob()
+    stopMetricsRetentionJob()
+    await closeTerminalGateway()
+    SftpService.closeAll()
 
     server.close(async () => {
       try {

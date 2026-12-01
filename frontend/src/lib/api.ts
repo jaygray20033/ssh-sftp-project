@@ -21,11 +21,31 @@ export type {
   ChangePasswordRequest,
   AuthType,
   Host,
+  HostStatus,
   CreateHostRequest,
   UpdateHostRequest,
-  PaginatedHosts
+  PaginatedHosts,
+  SshErrorCode,
+  TestHostResult,
+  SessionLog,
+  PaginatedSessionLogs,
+  Snippet,
+  PaginatedSnippets,
+  TerminalHostKeyStatus,
+  TerminalHostKeyPrompt,
+  TerminalClientMessage,
+  TerminalServerMessage,
+  TerminalTabStatus,
+  SftpEntryType,
+  SftpEntry
 } from './types'
+
+export { terminalSocketUrl } from './terminal-url'
 
 export { authService } from './services/auth.service'
 export { usersService } from './services/users.service'
 export { hostsService } from './services/hosts.service'
+export { terminalService } from './services/terminal.service'
+export { sessionsService } from './services/sessions.service'
+export { snippetsService } from './services/snippets.service'
+export { sftpService } from './services/sftp.service'

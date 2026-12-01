@@ -7,7 +7,7 @@
 
 ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay trong trình duyệt**, thay thế cho bộ đôi PuTTY + WinSCP. Bạn tự triển khai (self-host) bằng Docker, lưu danh sách máy chủ của mình, mở nhiều terminal và quản lý file trên cùng một giao diện.
 
-> **Trạng thái:** khung dự án đã có tài khoản (đăng ký, đăng nhập, 2FA, Google tuỳ chọn), quản lý hosts với credential mã hoá, Docker + Nginx, CI. Terminal và SFTP là các tính năng tiếp theo.
+> **Trạng thái:** khung dự án đã có tài khoản (đăng ký, đăng nhập, 2FA, Google tuỳ chọn), quản lý hosts với credential mã hoá, terminal SSH nhiều tab với xác minh host key, SFTP, nhật ký phiên + ghi phiên phát lại (opt-in), snippets, kiểm tra sức khoẻ host, thu metrics qua SSH + API/biểu đồ giám sát, Docker + Nginx, CI. Tính năng deploy đang được phát triển.
 
 ## ShellDeck là gì / không là gì
 
@@ -21,9 +21,28 @@ ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay 
 
 - [x] Tài khoản: đăng ký, đăng nhập, xác minh email, quên mật khẩu, 2FA, Google OAuth (tuỳ chọn)
 - [x] Quản lý máy chủ (hosts): mật khẩu hoặc khóa riêng, mã hóa khi lưu, không bao giờ trả secret qua API
-- [ ] Terminal SSH nhiều tab (xterm.js + WebSocket), xác minh host key
-- [ ] SFTP: duyệt, tải lên, tải xuống, đổi tên, xóa
-- [ ] Nhật ký phiên SSH
+- [x] Terminal SSH nhiều tab (xterm.js + WebSocket), xác minh host key
+- [x] SFTP: duyệt, tải lên, tải xuống, đổi tên, xóa
+- [x] Nhật ký phiên SSH (mặc định không ghi nội dung gõ)
+- [x] Ghi phiên phát lại (asciicast, opt-in cho từng host, có cảnh báo rủi ro)
+- [x] Snippets: kho lệnh dùng nhanh, tìm kiếm theo tag
+- [x] Kiểm tra sức khoẻ host tự động (TCP probe, hiển thị trạng thái up/down)
+- [x] Giám sát tài nguyên (CPU/RAM/disk/load qua SSH, không cần agent) — API metrics (range 1h/6h/24h/7d, downsample) + trang chi tiết host và thẻ tổng quan ở Dashboard (M03–M04)
+- [x] Hệ thống plugin: hook khi mở/đóng phiên và route riêng, plugin mẫu trong `plugins/` — xem [docs/plugin-guide.md](docs/plugin-guide.md)
+
+### Chặn kết nối nội bộ (SSRF guard)
+
+Mặc định API **từ chối** các đích SSH nội bộ: loopback (`127.0.0.1`, `::1`), dải riêng (`10/8`, `172.16/12`, `192.168/16`),
+link-local (kể cả `169.254.169.254` — metadata endpoint của cloud), `fc00::/7`, `0.0.0.0`. Lý do: ngăn SSRF.
+Nếu bạn **self-host trong LAN** và muốn kết nối tới các máy nội bộ, đặt trong `.env`:
+
+```env
+ALLOW_PRIVATE_HOSTS=true
+# Hoặc chặt hơn: chỉ cho phép một danh sách máy cụ thể
+ALLOWED_HOSTS=server1.lan,192.168.1.10
+```
+
+Chế độ dev (`docker-compose.dev.yml`) dùng SSH server ở `127.0.0.1:2222` nên cần `ALLOW_PRIVATE_HOSTS=true` trong `backend/.env`.
 
 ## Bắt đầu nhanh (Docker)
 
@@ -55,7 +74,8 @@ Chi tiết: [docs/development.md](docs/development.md). Đóng góp: [.github/CO
 backend/   Node 22 · Express 5 · TypeORM · PostgreSQL
 frontend/  React 19 · Vite · Tailwind 4 · Zustand · TanStack Query
 infra/     docker/ (compose, Dockerfile, .env.example) · nginx/ (web.conf, host.conf)
-docs/      kiến trúc, triển khai, bảo mật, quyền riêng tư, giấy phép bên thứ ba
+plugins/   plugin mẫu (example-webhook) — thư mục nạp qua PLUGINS_DIR
+docs/      kiến trúc, triển khai, bảo mật, quyền riêng tư, hệ plugin, giấy phép bên thứ ba
 .github/   CI, release, issue/PR template, CONTRIBUTING, SECURITY
 ```
 
@@ -71,7 +91,7 @@ Xem [docs/architecture.md](docs/architecture.md), [docs/deploy.md](docs/deploy.m
 
 ShellDeck is an open-source web app for **SSH and SFTP in your browser**, a self-hosted alternative to PuTTY + WinSCP. Save your servers, open several terminals and manage files from one interface.
 
-> **Status:** the skeleton ships accounts (register, login, 2FA, optional Google), host management with encrypted credentials, Docker + Nginx and CI. Terminal and SFTP come next.
+> **Status:** the skeleton ships accounts (register, login, 2FA, optional Google), host management with encrypted credentials, SSH terminals with host-key verification, SFTP, session audit logs + opt-in session recordings, snippets, automatic host health checks, agent-less metrics collection over SSH with a metrics API and charts, Docker + Nginx and CI. Deploy features are in progress.
 
 ### What it is / is not
 
@@ -95,6 +115,22 @@ Open <http://localhost>. API health: <http://localhost/api/v1/health>.
 ### Development
 
 See [docs/development.md](docs/development.md) and [CONTRIBUTING](.github/CONTRIBUTING.md).
+
+### Private-network guard (SSRF)
+
+By default the API **rejects** private SSH targets: loopback (`127.0.0.1`, `::1`), private ranges
+(`10/8`, `172.16/12`, `192.168/16`), link-local (including `169.254.169.254` — the cloud metadata endpoint),
+`fc00::/7`, `0.0.0.0`. This prevents SSRF. If you **self-host inside a LAN** and need to reach local machines,
+set in your `.env`:
+
+```env
+ALLOW_PRIVATE_HOSTS=true
+# Or stricter: only allow specific hosts
+ALLOWED_HOSTS=server1.lan,192.168.1.10
+```
+
+The dev compose (`docker-compose.dev.yml`) runs an SSH server on `127.0.0.1:2222`, so `ALLOW_PRIVATE_HOSTS=true`
+is required in `backend/.env` while developing.
 
 ### License
 

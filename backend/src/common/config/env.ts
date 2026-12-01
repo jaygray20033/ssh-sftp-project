@@ -38,6 +38,22 @@ const securityEnvSchema = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be base64 of exactly 32 bytes')
 })
 
+// SSRF guard for SSH targets (see src/common/utils/network-guard.ts).
+const networkEnvSchema = z.object({
+  // Set true when self-hosting inside a LAN: allows private/loopback SSH targets.
+  ALLOW_PRIVATE_HOSTS: z.stringbool().default(false),
+  // Comma-separated hostnames. When set, ONLY these hosts may be connected to.
+  ALLOWED_HOSTS: z
+    .string()
+    .default('')
+    .transform((val) =>
+      val
+        .split(',')
+        .map((host) => host.trim())
+        .filter(Boolean)
+    )
+})
+
 const authEnvSchema = z.object({
   JWT_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
@@ -70,6 +86,7 @@ const googleEnvSchema = z.object({
 const emailEnvSchema = z.object({
   EMAIL_PROVIDER: z.enum(['nodemailer', 'resend']).default('nodemailer'),
   MAIL_FROM: z.email().default('noreply@example.com'),
+  MAIL_FROM_NAME: z.string().default(''),
   SMTP_HOST: z.string().default('smtp.gmail.com'),
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: z.string().default(''),
@@ -83,14 +100,66 @@ const appEnvSchema = z.object({
   RESET_PASSWORD_EXPIRE_MINUTES: z.coerce.number().int().positive().default(5)
 })
 
+const terminalEnvSchema = z.object({
+  MAX_SESSIONS_PER_USER: z.coerce.number().int().positive().default(5),
+  SESSION_IDLE_TIMEOUT_MIN: z.coerce.number().int().positive().default(30)
+})
+
+const hostEnvSchema = z.object({
+  // Background TCP check cycle for every host (B09).
+  HOST_HEALTH_CHECK_INTERVAL_SEC: z.coerce.number().int().positive().default(60)
+})
+
+const recordingEnvSchema = z.object({
+  // Where asciicast v2 recordings (B11) are stored.
+  RECORDINGS_DIR: z.string().min(1).default('recordings'),
+  // Stop writing a recording once it grows beyond this size.
+  RECORDING_MAX_SIZE_MB: z.coerce.number().int().positive().default(20),
+  // Recording files older than this are deleted by the retention job.
+  RECORDING_RETENTION_DAYS: z.coerce.number().int().positive().default(7)
+})
+
+const sftpEnvSchema = z.object({
+  // Max upload size for SFTP transfers.
+  SFTP_MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100)
+})
+
+const metricsEnvSchema = z.object({
+  // Agent-less SSH metrics collection (M01/M02). Turn off with false.
+  METRICS_ENABLED: z.stringbool().default(true),
+  // Seconds between collection cycles; short intervals hammer every host.
+  METRICS_INTERVAL_SEC: z.coerce.number().int().positive().min(15).default(60),
+  // Samples older than this are deleted by the hourly retention job.
+  METRICS_RETENTION_DAYS: z.coerce.number().int().positive().default(14)
+})
+
+const sessionEnvSchema = z.object({
+  // Audit logs older than this are deleted by the retention job.
+  SESSION_LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(90)
+})
+
+const pluginEnvSchema = z.object({
+  // Folder scanned at start-up for plugin sub-folders holding a shelldeck-plugin.json.
+  // Plugins are plain JavaScript running inside this process: only install trusted ones.
+  PLUGINS_DIR: z.string().min(1).default('plugins')
+})
+
 const envSchema = z.object({
   ...serverEnvSchema.shape,
   ...databaseEnvSchema.shape,
   ...securityEnvSchema.shape,
+  ...networkEnvSchema.shape,
   ...authEnvSchema.shape,
   ...googleEnvSchema.shape,
   ...emailEnvSchema.shape,
-  ...appEnvSchema.shape
+  ...appEnvSchema.shape,
+  ...terminalEnvSchema.shape,
+  ...hostEnvSchema.shape,
+  ...metricsEnvSchema.shape,
+  ...recordingEnvSchema.shape,
+  ...sftpEnvSchema.shape,
+  ...sessionEnvSchema.shape,
+  ...pluginEnvSchema.shape
 })
 
 type ParsedEnv = z.infer<typeof envSchema>
