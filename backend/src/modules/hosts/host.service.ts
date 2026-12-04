@@ -86,7 +86,7 @@ class HostService {
     // still prove the SSH port answers TCP, so do not mark the host "down".
     const reachable =
       result.ok || result.code === SshErrorCode.HOST_KEY_UNVERIFIED || result.code === SshErrorCode.HOST_KEY_CHANGED
-    HostHealthService.recordResult(id, reachable)
+    HostHealthService.recordResult(id, reachable, host.name)
     return result
   }
 

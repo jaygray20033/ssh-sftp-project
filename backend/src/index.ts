@@ -3,9 +3,13 @@ import 'dotenv/config'
 import env from '@common/config/env'
 import logger from '@common/config/logger'
 
+import AlertEvaluatorService from '@modules/alerts/alert.evaluator'
 import HostHealthService from '@modules/hosts/host-health.service'
+import HttpMonitorChecker from '@modules/http-monitors/http-monitor.checker'
+import { attachLogStreamGateway, closeLogStreamGateway } from '@modules/log-stream/log-stream.gateway'
 import MetricsCollectorService from '@modules/metrics/metrics.collector'
 import { startMetricsRetentionJob } from '@modules/metrics/metrics.job'
+import NotificationService from '@modules/notifications/notification.service'
 import PluginRoute from '@modules/plugins/plugin.route'
 import PluginService from '@modules/plugins/plugin.service'
 import { startSessionLogRetentionJob } from '@modules/sessions/session-log.job'
@@ -26,16 +30,21 @@ const bootstrap = async () => {
 
   PluginService.load()
   PluginService.registerRoutes(PluginRoute)
+  AlertEvaluatorService.onTransition(async (event) => {
+    await NotificationService.notifyAlertEvent(event)
+  })
 
   const server = app.listen(env.PORT, () => {
     logger.info(`Server is running on port ${env.PORT}`)
   })
 
   attachTerminalGateway(server)
+  attachLogStreamGateway(server)
   const stopSessionLogRetentionJob = startSessionLogRetentionJob()
   const stopHostHealthJob = HostHealthService.startJob()
   const stopMetricsJob = MetricsCollectorService.startJob()
   const stopMetricsRetentionJob = startMetricsRetentionJob()
+  const stopHttpMonitorsJob = HttpMonitorChecker.startJob()
 
   const gracefulShutdown = async (signal: string) => {
     logger.info(`${signal} received. Shutting down gracefully...`)
@@ -44,7 +53,9 @@ const bootstrap = async () => {
     stopHostHealthJob()
     stopMetricsJob()
     stopMetricsRetentionJob()
+    stopHttpMonitorsJob()
     await closeTerminalGateway()
+    await closeLogStreamGateway()
     SftpService.closeAll()
 
     server.close(async () => {

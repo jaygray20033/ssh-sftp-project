@@ -9,6 +9,10 @@ import env from '@common/config/env'
 import logger from '@common/config/logger'
 
 import {
+  AlertPluginContext,
+  EventPluginHook,
+  HostDownContext,
+  HostUpContext,
   LoadedPlugin,
   PluginContext,
   PluginHook,
@@ -22,9 +26,12 @@ import {
 const MANIFEST_FILE = 'shelldeck-plugin.json'
 
 // Only these context fields ever reach a plugin, whatever the caller passes in.
-const CONTEXT_FIELDS: Record<'onSessionStart' | 'onSessionEnd', readonly string[]> = {
+const CONTEXT_FIELDS: Record<EventPluginHook, readonly string[]> = {
   onSessionStart: ['userId', 'sessionId', 'hostLabel', 'startedAt'],
-  onSessionEnd: ['userId', 'sessionId', 'hostLabel', 'endedAt', 'reason']
+  onSessionEnd: ['userId', 'sessionId', 'hostLabel', 'endedAt', 'reason'],
+  onHostDown: ['hostLabel', 'state', 'at'],
+  onHostUp: ['hostLabel', 'state', 'at'],
+  onAlert: ['hostLabel', 'metric', 'value', 'state', 'at']
 }
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -104,7 +111,7 @@ class PluginService {
     return { name: manifest.name, version: manifest.version, dir, hooks }
   }
 
-  /** Session hooks run in the background, so a slow or failing plugin cannot stall a terminal. */
+  /** Plugin hooks run in the background, so a slow or failing plugin cannot stall the main flow. */
   static emitSessionStart(ctx: SessionStartContext): Promise<void> {
     return this.dispatch('onSessionStart', ctx)
   }
@@ -113,7 +120,19 @@ class PluginService {
     return this.dispatch('onSessionEnd', ctx)
   }
 
-  private static dispatch(hook: 'onSessionStart' | 'onSessionEnd', ctx: PluginContext): Promise<void> {
+  static emitHostDown(ctx: HostDownContext): Promise<void> {
+    return this.dispatch('onHostDown', ctx)
+  }
+
+  static emitHostUp(ctx: HostUpContext): Promise<void> {
+    return this.dispatch('onHostUp', ctx)
+  }
+
+  static emitAlert(ctx: AlertPluginContext): Promise<void> {
+    return this.dispatch('onAlert', ctx)
+  }
+
+  private static dispatch(hook: EventPluginHook, ctx: PluginContext): Promise<void> {
     // Whitelist plus freeze: a plugin sees only what this hook documents, and cannot change it for others.
     const source = ctx as unknown as Record<string, unknown>
     const frozen = Object.freeze(

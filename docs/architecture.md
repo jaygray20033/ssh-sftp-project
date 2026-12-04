@@ -17,7 +17,7 @@
 - Chỉ `web` mở cổng ra ngoài; `api` và `db` nằm trong mạng nội bộ của compose.
 - Backend được tổ chức theo module (`route → controller → service → repository`), xem `backend/src/modules/`
   (hiện có: `auth`, `user`, `hosts`, `health`, `sessions` (nhật ký + ghi phiên), `snippets`, `sftp`,
-  `terminal`, `plugins`, `metrics` (collector + API M03)).
+  `terminal`, `plugins`, `metrics` (collector + API M03), `alerts` (luật + sự kiện M05), `notifications` (kênh Telegram/Webhook/Email M06), `system` (xem process/service/container M08), `log-stream` (live log WS M09), `http-monitors` (website & SSL M10), `prometheus` (Prometheus `/metrics` M11)).
 - Frontend theo trang (`index.tsx`, `store.ts` cho state UI, `hooks.ts` cho TanStack Query).
 
 ## Luồng terminal (task B05–B06, F04)

@@ -28,7 +28,9 @@ ShellDeck là ứng dụng web mã nguồn mở để dùng **SSH và SFTP ngay 
 - [x] Snippets: kho lệnh dùng nhanh, tìm kiếm theo tag
 - [x] Kiểm tra sức khoẻ host tự động (TCP probe, hiển thị trạng thái up/down)
 - [x] Giám sát tài nguyên (CPU/RAM/disk/load qua SSH, không cần agent) — API metrics (range 1h/6h/24h/7d, downsample) + trang chi tiết host và thẻ tổng quan ở Dashboard (M03–M04)
-- [x] Hệ thống plugin: hook khi mở/đóng phiên và route riêng, plugin mẫu trong `plugins/` — xem [docs/plugin-guide.md](docs/plugin-guide.md)
+- [x] Cảnh báo & Kênh thông báo: luật cảnh báo (`forSeconds`, `cooldownSec`), gửi qua Telegram Bot, Webhook ký HMAC `X-ShellDeck-Signature` (SSRF guard, retry backoff) và Email (M05–M06)
+- [x] Giám sát tiến trình/dịch vụ/Docker chỉ đọc, xem log trực tiếp qua WebSocket (chặn `..` & symlink thoát thư mục), theo dõi website HTTP/hạn SSL và endpoint Prometheus `/metrics` (M08–M11)
+- [x] Hệ thống plugin: hook phiên SSH, trạng thái host (`onHostDown`/`onHostUp`), cảnh báo (`onAlert`) và route riêng, plugin mẫu trong `plugins/` — xem [docs/plugin-guide.md](docs/plugin-guide.md)
 
 ### Chặn kết nối nội bộ (SSRF guard)
 

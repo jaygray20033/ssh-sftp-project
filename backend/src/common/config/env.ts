@@ -144,6 +144,30 @@ const pluginEnvSchema = z.object({
   PLUGINS_DIR: z.string().min(1).default('plugins')
 })
 
+const logStreamEnvSchema = z.object({
+  // Comma-separated absolute directories allowed for `tail -f` live log streaming (M09).
+  LOG_ALLOWED_DIRS: z
+    .string()
+    .default('/var/log,/var/www')
+    .transform((val) =>
+      val
+        .split(',')
+        .map((d) => d.trim().replace(/\/+$/, ''))
+        .filter((d) => d.startsWith('/') && d.length > 1)
+    ),
+  // Hard cap on one live log WebSocket stream duration in minutes.
+  LOG_STREAM_MAX_MINUTES: z.coerce.number().int().positive().default(15),
+  // Maximum log lines forwarded per second before throttling excess lines.
+  LOG_STREAM_MAX_LINES_PER_SEC: z.coerce.number().int().positive().default(100)
+})
+
+const prometheusEnvSchema = z.object({
+  // Prometheus /metrics scrape endpoint (M11). Disabled by default so nothing is exposed unintentionally.
+  PROMETHEUS_METRICS_ENABLED: z.stringbool().default(false),
+  // Optional Bearer token required to scrape /metrics. When empty and enabled, only private/loopback IPs may scrape.
+  METRICS_TOKEN: z.string().default('')
+})
+
 const envSchema = z.object({
   ...serverEnvSchema.shape,
   ...databaseEnvSchema.shape,
@@ -159,7 +183,9 @@ const envSchema = z.object({
   ...recordingEnvSchema.shape,
   ...sftpEnvSchema.shape,
   ...sessionEnvSchema.shape,
-  ...pluginEnvSchema.shape
+  ...pluginEnvSchema.shape,
+  ...logStreamEnvSchema.shape,
+  ...prometheusEnvSchema.shape
 })
 
 type ParsedEnv = z.infer<typeof envSchema>

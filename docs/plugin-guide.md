@@ -39,10 +39,13 @@ plugins/
 | --- | --- | --- |
 | `onSessionStart(ctx)` | Một phiên terminal mở thành công (đã có bản ghi audit) | `userId`, `sessionId`, `hostLabel`, `startedAt` (ISO) |
 | `onSessionEnd(ctx)` | Phiên kết thúc — client ngắt, idle timeout, lỗi SSH, server tắt | `userId`, `sessionId`, `hostLabel`, `endedAt` (ISO), `reason` |
+| `onHostDown(ctx)` | Host chuyển sang trạng thái `down` (TCP probe / thu metrics lỗi) | `hostLabel`, `state` (`'down'`), `at` (ISO) |
+| `onHostUp(ctx)` | Host hồi phục từ `down` sang `up` | `hostLabel`, `state` (`'up'`), `at` (ISO) |
+| `onAlert(ctx)` | Cảnh báo chuyển sang `firing` hoặc `resolved` (M05/M10) | `hostLabel`, `metric`, `value`, `state` (`'firing'\|'resolved'`), `at` (ISO) |
 | `registerRoutes(router)` | Lúc khởi động, trước khi server lắng nghe cổng | Express `Router` riêng của plugin |
 
 `ctx` chỉ gồm đúng các trường ở bảng trên. Server lọc theo danh sách cho phép rồi `Object.freeze` object, nên plugin
-**không bao giờ** nhận được mật khẩu, private key, passphrase, cookie, token hay nội dung gõ trong terminal, và không
+**không bao giờ** nhận được địa chỉ IP, mật khẩu, private key, passphrase, cookie, token hay nội dung gõ trong terminal, và không
 sửa được dữ liệu mà plugin khác nhìn thấy.
 
 Route của plugin được mount tại `/api/v1/plugins/<name>/...` và **đòi hỏi đã đăng nhập** (JWT + cookie như các API khác).
@@ -111,12 +114,14 @@ lower-case and becomes the route prefix; `main` must stay inside the plugin fold
 
 ### Hooks
 
-- `onSessionStart(ctx)` — a terminal session opened successfully.
-- `onSessionEnd(ctx)` — the session ended (disconnect, idle timeout, SSH error, server shutdown).
+- `onSessionStart(ctx)` — a terminal session opened successfully (`{ userId, sessionId, hostLabel, startedAt }`).
+- `onSessionEnd(ctx)` — the session ended (`{ userId, sessionId, hostLabel, endedAt, reason }`).
+- `onHostDown(ctx)` — a host transitioned to `down` (`{ hostLabel, state: 'down', at }`).
+- `onHostUp(ctx)` — a `down` host recovered to `up` (`{ hostLabel, state: 'up', at }`).
+- `onAlert(ctx)` — an alert transitioned to `firing` or `resolved` (`{ hostLabel, metric, value, state, at }`).
 - `registerRoutes(router)` — at start-up, before the server listens.
 
-`ctx` for start is `{ userId, sessionId, hostLabel, startedAt }`; for end it is `{ userId, sessionId, hostLabel, endedAt, reason }`.
-Times are ISO-8601 strings. The server whitelists these fields and freezes the object, so credentials, keys, cookies,
+Times are ISO-8601 strings. The server whitelists these fields and freezes the object, so IP addresses, credentials, keys, cookies,
 tokens and terminal content never reach a plugin, and one plugin cannot alter what another plugin sees. Plugin routes are
 mounted under `/api/v1/plugins/<name>` behind the normal authentication middleware.
 

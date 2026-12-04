@@ -8,6 +8,7 @@ import env from '@common/config/env'
 import { ErrorMiddleware } from '@common/middlewares'
 
 import moduleRoutes from '@modules/index'
+import { servePrometheusMetrics } from '@modules/prometheus/prometheus.service'
 
 const app: express.Application = express()
 
@@ -18,6 +19,7 @@ applySecurityMiddlewares(app)
 applyAppMiddlewares(app)
 
 app.get('/', (_req, res) => res.redirect('/docs'))
+app.get('/metrics', servePrometheusMetrics)
 
 app.use('/api/v1', moduleRoutes)
 

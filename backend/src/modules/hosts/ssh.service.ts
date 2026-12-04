@@ -15,6 +15,8 @@ import { AppError } from '@common/errors'
 import { CryptoService } from '@common/services'
 import { resolveAllowedHostIp } from '@common/utils/network-guard'
 
+import { recordErrorMetric } from '@modules/prometheus/prometheus.service'
+
 import { Host } from '@entities/host.entity'
 
 import HostRepository from './host.repository'
@@ -76,6 +78,7 @@ class SshService {
         client.on('ready', () => resolve(client))
         client.on('error', (err: ConnectError) => {
           client.end()
+          recordErrorMetric('ssh')
           if (!hostKeyError)
             logger.warn({ hostId: host.id, errCode: err.code, sshLevel: err.level }, 'SSH connect failed')
           reject(hostKeyError ?? toSshError(err))

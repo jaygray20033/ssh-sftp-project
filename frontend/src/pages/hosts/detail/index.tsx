@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Folder, Loader2, RefreshCw, SquareTerminal } from 'lucide-react'
 import type { HostStatus, MetricPoint, MetricsRange } from '@lib/types'
 import { formatFromNow, formatUptime } from '@lib/format'
 import { MetricChart } from './components/MetricChart'
+import { HostSystemTab } from './components/HostSystemTab'
+import { HostLogsTab } from './components/HostLogsTab'
 import { useHostDetail } from './hooks'
 
 const RANGES: MetricsRange[] = ['1h', '6h', '24h', '7d']
@@ -38,6 +40,7 @@ const toNetworkRows = (points: MetricPoint[]) =>
 export default function HostDetailPage() {
   const { hostId = '' } = useParams()
   const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState<'metrics' | 'system' | 'logs'>('metrics')
   const { host, series, latest, range, setRange, refreshAll } = useHostDetail(hostId)
 
   const points = useMemo(() => series.data?.points ?? [], [series.data])
@@ -184,125 +187,166 @@ export default function HostDetailPage() {
             </div>
           </div>
 
-          <div className='flex items-center gap-2 flex-wrap'>
-            <span className='text-[10px] font-bold uppercase tracking-widest' style={{ color: 'var(--color-muted)' }}>
-              Khoảng thời gian
-            </span>
-            {RANGES.map((item) => (
+          <div
+            className='flex gap-1 p-1 rounded-2xl w-fit flex-wrap'
+            style={{
+              background: 'var(--color-surface)',
+              border: '2px solid var(--color-border)',
+              boxShadow: 'var(--clay-shadow-sm)'
+            }}
+          >
+            {(
+              [
+                { key: 'metrics', label: 'Giám sát' },
+                { key: 'system', label: 'Hệ thống' },
+                { key: 'logs', label: 'Xem log' }
+              ] as const
+            ).map((tab) => (
               <button
-                key={item}
-                onClick={() => setRange(item)}
-                className='px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors'
-                style={{
-                  background: range === item ? 'var(--color-primary)' : 'var(--color-surface)',
-                  color: range === item ? '#fff' : 'var(--color-text)',
-                  border: `1.5px solid ${range === item ? 'var(--color-primary)' : 'var(--color-border)'}`
-                }}
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className='px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer'
+                style={
+                  activeTab === tab.key
+                    ? { background: 'var(--cta)', color: '#fff', boxShadow: 'var(--clay-shadow-btn)' }
+                    : { color: 'var(--color-muted)' }
+                }
               >
-                {item}
+                {tab.label}
               </button>
             ))}
-            <span className='flex-1' />
-            <span className='text-[11px] flex items-center gap-1' style={{ color: 'var(--color-muted)' }}>
-              <RefreshCw size={11} />
-              Tự làm mới mỗi 30 giây
-            </span>
           </div>
 
-          {series.isError ? (
-            <div
-              className='rounded-2xl p-4 flex flex-wrap items-center gap-3 text-sm font-semibold'
-              style={{
-                background: 'rgba(239,68,68,0.08)',
-                border: '1.5px solid var(--color-down)',
-                color: 'var(--color-text)'
-              }}
-            >
-              <span className='flex-1 min-w-40'>
-                {series.error instanceof Error ? series.error.message : 'Không đọc được metrics'}
-              </span>
-              <button
-                onClick={() => void series.refetch()}
-                className='px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer'
-                style={iconStyle}
-              >
-                Thử lại
-              </button>
-            </div>
-          ) : series.isPending ? (
-            <div className='flex items-center justify-center gap-2 py-16'>
-              <Loader2 size={16} className='animate-spin' />
-              <span className='text-sm font-medium' style={{ color: 'var(--color-muted)' }}>
-                Đang tải metrics...
-              </span>
-            </div>
+          {activeTab === 'system' ? (
+            <HostSystemTab hostId={host.data.id} />
+          ) : activeTab === 'logs' ? (
+            <HostLogsTab hostId={host.data.id} />
           ) : (
             <>
-              <div className='grid gap-4 xl:grid-cols-2'>
-                <MetricChart
-                  title='CPU'
-                  hint={current?.cpuPercent != null ? `${current.cpuPercent.toFixed(1)}%` : undefined}
-                  data={cpuData}
-                  series={[{ key: 'cpuPercent', label: 'CPU %', color: '#22c55e' }]}
-                  unit='%'
-                  max={100}
-                  longRange={longRange}
-                />
-                <MetricChart
-                  title='RAM'
-                  hint={
-                    current?.memUsedMb != null
-                      ? `${Math.round(current.memUsedMb)} / ${Math.round(current.memTotalMb ?? 0)} MB`
-                      : undefined
-                  }
-                  data={ramData}
-                  series={[
-                    { key: 'memUsedMb', label: 'Đã dùng (MB)', color: '#3b82f6' },
-                    { key: 'memTotalMb', label: 'Tổng (MB)', color: '#94a3b8' }
-                  ]}
-                  unit='MB'
-                  longRange={longRange}
-                />
-                <MetricChart
-                  title='Ổ đĩa'
-                  hint={current?.diskUsedPercent != null ? `${current.diskUsedPercent.toFixed(1)}%` : undefined}
-                  data={diskData}
-                  series={[{ key: 'diskUsedPercent', label: 'Disk %', color: '#f59e0b' }]}
-                  unit='%'
-                  max={100}
-                  longRange={longRange}
-                />
-                <MetricChart
-                  title='Load average'
-                  hint={current?.load1 != null ? current.load1.toFixed(2) : undefined}
-                  data={loadData}
-                  series={[
-                    { key: 'load1', label: '1 phút', color: '#a855f7' },
-                    { key: 'load5', label: '5 phút', color: '#ec4899' },
-                    { key: 'load15', label: '15 phút', color: '#14b8a6' }
-                  ]}
-                  longRange={longRange}
-                />
-                <div className='xl:col-span-2'>
-                  <MetricChart
-                    title='Mạng'
-                    hint='KB/s (chênh lệch bộ đếm)'
-                    data={netData}
-                    series={[
-                      { key: 'rxKbps', label: 'Nhận', color: '#0ea5e9' },
-                      { key: 'txKbps', label: 'Gửi', color: '#f97316' }
-                    ]}
-                    unit='KB/s'
-                    longRange={longRange}
-                    emptyLabel='Chưa đủ hai mẫu để tính tốc độ mạng.'
-                  />
-                </div>
+              <div className='flex items-center gap-2 flex-wrap'>
+                <span
+                  className='text-[10px] font-bold uppercase tracking-widest'
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  Khoảng thời gian
+                </span>
+                {RANGES.map((item) => (
+                  <button
+                    key={item}
+                    onClick={() => setRange(item)}
+                    className='px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors'
+                    style={{
+                      background: range === item ? 'var(--color-primary)' : 'var(--color-surface)',
+                      color: range === item ? '#fff' : 'var(--color-text)',
+                      border: `1.5px solid ${range === item ? 'var(--color-primary)' : 'var(--color-border)'}`
+                    }}
+                  >
+                    {item}
+                  </button>
+                ))}
+                <span className='flex-1' />
+                <span className='text-[11px] flex items-center gap-1' style={{ color: 'var(--color-muted)' }}>
+                  <RefreshCw size={11} />
+                  Tự làm mới mỗi 30 giây
+                </span>
               </div>
 
-              {points.length === 0 && (
-                <p className='text-xs text-center' style={{ color: 'var(--color-muted)' }}>
-                  Host chưa gửi mẫu nào trong {range}. Bật METRICS_ENABLED và kiểm tra host key đã tin tưởng.
-                </p>
+              {series.isError ? (
+                <div
+                  className='rounded-2xl p-4 flex flex-wrap items-center gap-3 text-sm font-semibold'
+                  style={{
+                    background: 'rgba(239,68,68,0.08)',
+                    border: '1.5px solid var(--color-down)',
+                    color: 'var(--color-text)'
+                  }}
+                >
+                  <span className='flex-1 min-w-40'>
+                    {series.error instanceof Error ? series.error.message : 'Không đọc được metrics'}
+                  </span>
+                  <button
+                    onClick={() => void series.refetch()}
+                    className='px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer'
+                    style={iconStyle}
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : series.isPending ? (
+                <div className='flex items-center justify-center gap-2 py-16'>
+                  <Loader2 size={16} className='animate-spin' />
+                  <span className='text-sm font-medium' style={{ color: 'var(--color-muted)' }}>
+                    Đang tải metrics...
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className='grid gap-4 xl:grid-cols-2'>
+                    <MetricChart
+                      title='CPU'
+                      hint={current?.cpuPercent != null ? `${current.cpuPercent.toFixed(1)}%` : undefined}
+                      data={cpuData}
+                      series={[{ key: 'cpuPercent', label: 'CPU %', color: '#22c55e' }]}
+                      unit='%'
+                      max={100}
+                      longRange={longRange}
+                    />
+                    <MetricChart
+                      title='RAM'
+                      hint={
+                        current?.memUsedMb != null
+                          ? `${Math.round(current.memUsedMb)} / ${Math.round(current.memTotalMb ?? 0)} MB`
+                          : undefined
+                      }
+                      data={ramData}
+                      series={[
+                        { key: 'memUsedMb', label: 'Đã dùng (MB)', color: '#3b82f6' },
+                        { key: 'memTotalMb', label: 'Tổng (MB)', color: '#94a3b8' }
+                      ]}
+                      unit='MB'
+                      longRange={longRange}
+                    />
+                    <MetricChart
+                      title='Ổ đĩa'
+                      hint={current?.diskUsedPercent != null ? `${current.diskUsedPercent.toFixed(1)}%` : undefined}
+                      data={diskData}
+                      series={[{ key: 'diskUsedPercent', label: 'Disk %', color: '#f59e0b' }]}
+                      unit='%'
+                      max={100}
+                      longRange={longRange}
+                    />
+                    <MetricChart
+                      title='Load average'
+                      hint={current?.load1 != null ? current.load1.toFixed(2) : undefined}
+                      data={loadData}
+                      series={[
+                        { key: 'load1', label: '1 phút', color: '#a855f7' },
+                        { key: 'load5', label: '5 phút', color: '#ec4899' },
+                        { key: 'load15', label: '15 phút', color: '#14b8a6' }
+                      ]}
+                      longRange={longRange}
+                    />
+                    <div className='xl:col-span-2'>
+                      <MetricChart
+                        title='Mạng'
+                        hint='KB/s (chênh lệch bộ đếm)'
+                        data={netData}
+                        series={[
+                          { key: 'rxKbps', label: 'Nhận', color: '#0ea5e9' },
+                          { key: 'txKbps', label: 'Gửi', color: '#f97316' }
+                        ]}
+                        unit='KB/s'
+                        longRange={longRange}
+                        emptyLabel='Chưa đủ hai mẫu để tính tốc độ mạng.'
+                      />
+                    </div>
+                  </div>
+
+                  {points.length === 0 && (
+                    <p className='text-xs text-center' style={{ color: 'var(--color-muted)' }}>
+                      Host chưa gửi mẫu nào trong {range}. Bật METRICS_ENABLED và kiểm tra host key đã tin tưởng.
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}

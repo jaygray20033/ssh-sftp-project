@@ -1,6 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Server, SquareTerminal, FolderOpen, Settings, LogOut, Menu, X } from 'lucide-react'
+import {
+  LayoutDashboard,
+  Server,
+  SquareTerminal,
+  FolderOpen,
+  Globe,
+  Bell,
+  Settings,
+  LogOut,
+  Menu,
+  X
+} from 'lucide-react'
 import { useAuthStore } from '@stores/authStore'
 
 const navItems = [
@@ -8,6 +19,8 @@ const navItems = [
   { to: '/hosts', label: 'Hosts', icon: Server },
   { to: '/terminal', label: 'Terminal', icon: SquareTerminal },
   { to: '/files', label: 'Files', icon: FolderOpen },
+  { to: '/websites', label: 'Website', icon: Globe },
+  { to: '/alerts', label: 'Cảnh báo', icon: Bell },
   { to: '/settings', label: 'Cài đặt', icon: Settings }
 ]
 

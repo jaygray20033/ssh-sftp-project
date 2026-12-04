@@ -2,10 +2,12 @@ import net from 'node:net'
 
 import env from '@common/config/env'
 import logger from '@common/config/logger'
-import { HOST_HEALTH_TCP_TIMEOUT_MS } from '@common/constants/host.constant'
+import { HOST_HEALTH_TCP_TIMEOUT_MS, HostStatus } from '@common/constants/host.constant'
 import { resolveAllowedHostIp } from '@common/utils/network-guard'
 
-import { Host } from '@entities/host.entity'
+import PluginService from '@modules/plugins/plugin.service'
+
+import type { Host } from '@entities/host.entity'
 
 import HostHealthStore from './host-health.store'
 import HostRepository from './host.repository'
@@ -26,12 +28,20 @@ const probe = (ip: string, port: number): Promise<number> =>
   })
 
 class HostHealthService {
-  /** Called by the SSH test endpoint: a successful test implies a working SSH port. */
-  static recordResult(hostId: string, ok: boolean): void {
+  /** Called by the SSH test endpoint and collectors: emits plugin hooks on status changes. */
+  static recordResult(hostId: string, ok: boolean, hostLabel?: string): void {
     const previous = HostHealthStore.get(hostId).status
     HostHealthStore.set(hostId, ok)
-    if (previous !== HostHealthStore.get(hostId).status) {
-      logger.info({ hostId, status: HostHealthStore.get(hostId).status }, 'Host status changed')
+    const next = HostHealthStore.get(hostId).status
+    if (previous !== next) {
+      logger.info({ hostId, status: next }, 'Host status changed')
+      const label = hostLabel ?? hostId
+      const at = new Date().toISOString()
+      if (next === HostStatus.DOWN) {
+        void PluginService.emitHostDown({ hostLabel: label, state: 'down', at })
+      } else if (next === HostStatus.UP && previous === HostStatus.DOWN) {
+        void PluginService.emitHostUp({ hostLabel: label, state: 'up', at })
+      }
     }
   }
 
@@ -44,9 +54,9 @@ class HostHealthService {
       // Same SSRF guard as real connections; guard failure simply means "down".
       const ip = await resolveAllowedHostIp(host.hostname)
       await probe(ip, host.port)
-      this.recordResult(host.id, true)
+      this.recordResult(host.id, true, host.name)
     } catch {
-      this.recordResult(host.id, false)
+      this.recordResult(host.id, false, host.name)
     }
   }
 

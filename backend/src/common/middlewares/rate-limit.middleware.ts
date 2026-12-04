@@ -1,6 +1,7 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 
 import {
+  NOTIFICATION_TEST_RATE_LIMIT_PER_MIN,
   RATE_LIMIT_MAX_REQUESTS_AUTH,
   RATE_LIMIT_MAX_REQUESTS_DEV,
   RATE_LIMIT_MAX_REQUESTS_GLOBAL,
@@ -43,4 +44,13 @@ export const terminalTicketRateLimiterMiddleware = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip ?? ''),
   message: { error: 'Too many terminal tickets, please try again later.' }
+})
+
+export const notificationTestRateLimiterMiddleware = rateLimit({
+  windowMs: 60 * 1000,
+  limit: NOTIFICATION_TEST_RATE_LIMIT_PER_MIN,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip ?? ''),
+  message: { error: 'Too many test notifications, please try again later.' }
 })

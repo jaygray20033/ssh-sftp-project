@@ -21,6 +21,8 @@ import HostDetailPage from './pages/hosts/detail'
 import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
 import ReplayPage from './pages/replay'
+import AlertsPage from './pages/alerts'
+import WebsitesPage from './pages/websites'
 import SettingsPage from './pages/settings'
 import NotFoundPage from './pages/not-found'
 
@@ -138,6 +140,26 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <ReplayPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/websites'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <WebsitesPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/alerts'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <AlertsPage />
               </AppLayout>
             </ProtectedRoute>
           }

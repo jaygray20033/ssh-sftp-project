@@ -2,6 +2,7 @@ import env from '@common/config/env'
 import logger from '@common/config/logger'
 import { execStream } from '@common/utils/ssh-exec-stream'
 
+import AlertEvaluatorService from '@modules/alerts/alert.evaluator'
 import HostHealthService from '@modules/hosts/host-health.service'
 import HostRepository from '@modules/hosts/host.repository'
 import SshService from '@modules/hosts/ssh.service'
@@ -46,27 +47,46 @@ const failureRow = (hostId: string): Partial<HostMetric> => ({
 class MetricsCollectorService {
   /** Collect one host over SSH. Failures are stored as ok=false, never thrown. */
   static async collectHost(host: Host): Promise<void> {
+    const collectedAt = new Date()
+    let sampleForAlerts: Partial<HostMetric> = failureRow(host.id)
+    sampleForAlerts.collectedAt = collectedAt
+
     try {
       const client = await SshService.connect(host)
       try {
         const result = await execStream(client, METRIC_COMMAND, { timeoutMs: COLLECT_TIMEOUT_MS })
         const metrics = result.interrupted ? null : parseRawSample(result.stdout)
         if (metrics) {
-          await HostMetricRepository.saveMany([{ ...metrics, hostId: host.id, collectedAt: new Date(), ok: true }])
+          sampleForAlerts = { ...metrics, hostId: host.id, collectedAt, ok: true }
+          await HostMetricRepository.saveMany([sampleForAlerts])
           // A successful collection also proves the SSH port works: skip the TCP probe.
-          HostHealthService.recordResult(host.id, true)
+          HostHealthService.recordResult(host.id, true, host.name)
         } else {
-          await HostMetricRepository.saveMany([failureRow(host.id)])
-          HostHealthService.recordResult(host.id, false)
+          await HostMetricRepository.saveMany([sampleForAlerts])
+          HostHealthService.recordResult(host.id, false, host.name)
           logger.warn({ hostId: host.id }, 'Metrics output could not be parsed')
         }
       } finally {
         client.end()
       }
     } catch (err) {
-      await HostMetricRepository.saveMany([failureRow(host.id)])
-      HostHealthService.recordResult(host.id, false)
+      await HostMetricRepository.saveMany([sampleForAlerts])
+      HostHealthService.recordResult(host.id, false, host.name)
       logger.warn({ hostId: host.id, err: (err as Error).message }, 'Metrics collection failed')
+    }
+
+    try {
+      await AlertEvaluatorService.evaluateHostSample(host, {
+        cpuPercent: sampleForAlerts.cpuPercent ?? 0,
+        memUsedMb: sampleForAlerts.memUsedMb ?? 0,
+        memTotalMb: sampleForAlerts.memTotalMb ?? 0,
+        diskUsedPercent: sampleForAlerts.diskUsedPercent ?? 0,
+        load1: sampleForAlerts.load1 ?? 0,
+        ok: Boolean(sampleForAlerts.ok),
+        collectedAt
+      })
+    } catch (err) {
+      logger.error({ hostId: host.id, err }, 'Alert evaluation failed after metrics collection')
     }
   }
 

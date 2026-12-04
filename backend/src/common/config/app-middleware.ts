@@ -7,6 +7,8 @@ import helmet from 'helmet'
 import env from '@common/config/env'
 import { globalRateLimiterMiddleware, ResponseMiddleware } from '@common/middlewares'
 
+import { prometheusHttpMiddleware } from '@modules/prometheus/prometheus.service'
+
 export function applySecurityMiddlewares(app: express.Application): void {
   app.use(
     cors({
@@ -23,6 +25,7 @@ export function applySecurityMiddlewares(app: express.Application): void {
 }
 
 export function applyAppMiddlewares(app: express.Application): void {
+  app.use(prometheusHttpMiddleware)
   app.use(express.json({ limit: '1mb' }))
   app.use(express.urlencoded({ extended: true, limit: '1mb' }))
   app.use(cookieParser())

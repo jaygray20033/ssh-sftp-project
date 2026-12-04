@@ -2,7 +2,14 @@ import { z } from 'zod/v4'
 
 import type { Router } from 'express'
 
-export const PLUGIN_HOOKS = ['onSessionStart', 'onSessionEnd', 'registerRoutes'] as const
+export const PLUGIN_HOOKS = [
+  'onSessionStart',
+  'onSessionEnd',
+  'onHostDown',
+  'onHostUp',
+  'onAlert',
+  'registerRoutes'
+] as const
 
 export type PluginHook = (typeof PLUGIN_HOOKS)[number]
 
@@ -21,8 +28,9 @@ export const PluginManifestSchema = z.object({
 export type PluginManifest = z.infer<typeof PluginManifestSchema>
 
 /**
- * What a plugin may see about a session. Add only non-sensitive fields here:
- * credentials, keys, tokens, IP addresses and terminal content must never be exposed.
+ * What a plugin may see about a session, host status change, or alert.
+ * Add only non-sensitive fields here: credentials, keys, tokens, IP addresses
+ * and terminal content must never be exposed.
  */
 export interface SessionStartContext {
   readonly userId: string
@@ -40,8 +48,30 @@ export interface SessionEndContext {
   readonly reason: string
 }
 
-export type PluginContext = SessionStartContext | SessionEndContext
+export interface HostDownContext {
+  readonly hostLabel: string
+  readonly state: 'down'
+  readonly at: string
+}
 
+export interface HostUpContext {
+  readonly hostLabel: string
+  readonly state: 'up'
+  readonly at: string
+}
+
+export interface AlertPluginContext {
+  readonly hostLabel: string
+  readonly metric: string
+  readonly value: number
+  readonly state: 'firing' | 'resolved'
+  readonly at: string
+}
+
+export type PluginContext =
+  SessionStartContext | SessionEndContext | HostDownContext | HostUpContext | AlertPluginContext
+
+export type EventPluginHook = Exclude<PluginHook, 'registerRoutes'>
 export type SessionHook = (ctx: PluginContext) => void | Promise<void>
 export type RegisterRoutesHook = (router: Router) => void
 

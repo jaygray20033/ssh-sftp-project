@@ -9,7 +9,16 @@ export type TerminalTicket = {
   hostId: string
 }
 
+export type LogStreamTicket = {
+  userId: string
+  hostId: string
+  source: 'file' | 'journal'
+  target: string
+  lines: number
+}
+
 const tickets = new NodeCache({ stdTTL: TERMINAL_TICKET_TTL_SECONDS, checkperiod: 5, useClones: false })
+const logTickets = new NodeCache({ stdTTL: TERMINAL_TICKET_TTL_SECONDS, checkperiod: 5, useClones: false })
 
 class TicketService {
   static issue(userId: string, hostId: string): string {
@@ -23,6 +32,19 @@ class TicketService {
     const payload = tickets.get<TerminalTicket>(ticket)
     if (!payload) return undefined
     tickets.del(ticket)
+    return payload
+  }
+
+  static issueLogTicket(payload: LogStreamTicket): string {
+    const ticket = crypto.randomBytes(TERMINAL_TICKET_BYTES).toString('hex')
+    logTickets.set(ticket, payload)
+    return ticket
+  }
+
+  static consumeLogTicket(ticket: string): LogStreamTicket | undefined {
+    const payload = logTickets.get<LogStreamTicket>(ticket)
+    if (!payload) return undefined
+    logTickets.del(ticket)
     return payload
   }
 }

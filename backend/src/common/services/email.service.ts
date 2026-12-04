@@ -81,6 +81,10 @@ class EmailService {
 
     return this.sender.send(to, 'Đặt lại mật khẩu', html)
   }
+
+  async sendAlertEmail(to: string, subject: string, html: string): Promise<void> {
+    return this.sender.send(to, subject, html)
+  }
 }
 
 export default EmailService

@@ -31,3 +31,5 @@ Thumbs.db
 # Local agent state
 .agent/
 .claude/
+
+/docs/

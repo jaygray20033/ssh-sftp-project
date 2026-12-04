@@ -20,6 +20,7 @@ import { NotFoundError } from '@common/errors'
 import HostService from '@modules/hosts/host.service'
 import SshService, { SshError } from '@modules/hosts/ssh.service'
 import PluginService from '@modules/plugins/plugin.service'
+import { setOpenSshSessionsProvider } from '@modules/prometheus/prometheus.service'
 import RecordingService, { Recorder } from '@modules/sessions/recording.service'
 import SessionLogService from '@modules/sessions/session-log.service'
 
@@ -60,6 +61,14 @@ class TerminalSession {
 
   static countFor(userId: string): number {
     return this.sessionsByUser.get(userId)?.size ?? 0
+  }
+
+  static totalOpenCount(): number {
+    let total = 0
+    for (const set of this.sessionsByUser.values()) {
+      total += set.size
+    }
+    return total
   }
 
   static closeAll(): void {
@@ -343,5 +352,7 @@ class TerminalSession {
     logger.info({ userId: this.userId, hostId: this.hostId, reason }, 'Terminal session closed')
   }
 }
+
+setOpenSshSessionsProvider(() => TerminalSession.totalOpenCount())
 
 export default TerminalSession

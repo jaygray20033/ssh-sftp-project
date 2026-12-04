@@ -114,48 +114,48 @@ Nếu thời gian gấp: **Pha 1 + C01–C05** là lựa chọn ít rủi ro nh�
 - *Ghi chú: `recharts@3.11.0`; trang chi tiết ở `pages/hosts/detail/` (route `/hosts/:hostId`), 5 biểu đồ (CPU, RAM, ổ đĩa, load, mạng) + chọn range 1h/6h/24h/7d, nút "Giám sát" trên `HostCard`. Mạng hiển thị KB/s tính từ chênh lệch bộ đếm cumulative (không hiện số thô). Dashboard thêm section "Giám sát" 4 thẻ từ `/metrics/overview`, giữ 4 thẻ cũ. Loading/error/empty có nhãn tiếng Việt; `refetchInterval` 30 giây ở cả trang host và dashboard. Frontend lint + build sạch (`recharts` đã ghi vào THIRD_PARTY_LICENSES).*
 
 ### M05 (P0) Luật cảnh báo (alert rules)
-- [ ] Entity `AlertRule` (`hostId` hoặc null = mọi host, `metric` enum `cpu|mem|disk|load|down`, `operator`, `threshold`, `forSeconds`, `cooldownSec`, `enabled`) và `AlertEvent` (`ruleId`, `hostId`, `state` `firing|resolved`, `value`, `startedAt`, `resolvedAt`).
-- [ ] Bộ đánh giá luật chạy sau mỗi chu kỳ thu: chỉ `firing` khi vượt ngưỡng liên tục ≥ `forSeconds`; `resolved` khi hết vượt; tôn trọng cooldown (không spam).
-- [ ] CRUD `/alert-rules`, `GET /alert-events` (phân trang).
-- [ ] Test máy trạng thái (vượt ngưỡng thoáng qua không báo, kéo dài mới báo, hồi phục, cooldown).
+- [x] Entity `AlertRule` (`hostId` hoặc null = mọi host, `metric` enum `cpu|mem|disk|load|down`, `operator`, `threshold`, `forSeconds`, `cooldownSec`, `enabled`) và `AlertEvent` (`ruleId`, `hostId`, `state` `firing|resolved`, `value`, `startedAt`, `resolvedAt`).
+- [x] Bộ đánh giá luật chạy sau mỗi chu kỳ thu: chỉ `firing` khi vượt ngưỡng liên tục ≥ `forSeconds`; `resolved` khi hết vượt; tôn trọng cooldown (không spam).
+- [x] CRUD `/alert-rules`, `GET /alert-events` (phân trang).
+- [x] Test máy trạng thái (vượt ngưỡng thoáng qua không báo, kéo dài mới báo, hồi phục, cooldown).
 - **Nghiệm thu:** ép disk ngưỡng thấp → sinh `AlertEvent firing`; hạ ngưỡng → `resolved`.
 
 ### M06 (P0) Kênh thông báo
-- [ ] Entity `NotificationChannel`: `type` `telegram|webhook|email`, `config` mã hoá (bot token, chat id, URL, secret ký HMAC), `enabled`.
-- [ ] Gửi qua Telegram Bot API, webhook (ký `X-ShellDeck-Signature`), email (tái sử dụng dịch vụ email sẵn có).
-- [ ] Webhook URL đi qua SSRF guard; timeout 5 giây; retry tối đa 3 lần với backoff.
-- [ ] Nút "Gửi thử" trong UI; không bao giờ hiện lại token đã lưu.
-- [ ] Test: payload đúng, chữ ký đúng, URL nội bộ bị chặn, lỗi một kênh không làm hỏng kênh khác.
+- [x] Entity `NotificationChannel`: `type` `telegram|webhook|email`, `config` mã hoá (bot token, chat id, URL, secret ký HMAC), `enabled`.
+- [x] Gửi qua Telegram Bot API, webhook (ký `X-ShellDeck-Signature`), email (tái sử dụng dịch vụ email sẵn có).
+- [x] Webhook URL đi qua SSRF guard; timeout 5 giây; retry tối đa 3 lần với backoff.
+- [x] Nút "Gửi thử" trong UI; không bao giờ hiện lại token đã lưu.
+- [x] Test: payload đúng, chữ ký đúng, URL nội bộ bị chặn, lỗi một kênh không làm hỏng kênh khác.
 - **Nghiệm thu:** tạo cảnh báo thật → nhận tin Telegram/email/webhook.
 
 ### M07 (P1) Hook plugin cho cảnh báo
-- [ ] Thêm `onHostDown`, `onHostUp`, `onAlert` vào `PLUGIN_HOOKS` và type context trong `plugin.types.ts` (chỉ field không nhạy cảm: `hostLabel`, `metric`, `value`, `state`, thời điểm; **không** IP, credential).
-- [ ] Gọi hook khi trạng thái host đổi và khi alert đổi trạng thái; plugin lỗi không làm sập luồng chính.
-- [ ] Cập nhật `plugins/example-webhook` và `docs/plugin-guide.md`; test như `example-plugin.test.ts`.
+- [x] Thêm `onHostDown`, `onHostUp`, `onAlert` vào `PLUGIN_HOOKS` và type context trong `plugin.types.ts` (chỉ field không nhạy cảm: `hostLabel`, `metric`, `value`, `state`, thời điểm; **không** IP, credential).
+- [x] Gọi hook khi trạng thái host đổi và khi alert đổi trạng thái; plugin lỗi không làm sập luồng chính.
+- [x] Cập nhật `plugins/example-webhook` và `docs/plugin-guide.md`; test như `example-plugin.test.ts`.
 - **Nghiệm thu:** plugin mẫu nhận được sự kiện khi host down.
 
 ### M08 (P1) Xem process / service / container (chỉ đọc)
-- [ ] Endpoint whitelist lệnh cố định: top process (`ps`), trạng thái service (`systemctl is-active <unit>`), `docker ps`, cổng đang nghe (`ss -ltn`).
-- [ ] Tham số (tên unit) validate bằng regex chặt; không cho lệnh tuỳ ý.
-- [ ] FE: tab "Hệ thống" trong trang host.
+- [x] Endpoint whitelist lệnh cố định: top process (`ps`), trạng thái service (`systemctl is-active <unit>`), `docker ps`, cổng đang nghe (`ss -ltn`).
+- [x] Tham số (tên unit) validate bằng regex chặt; không cho lệnh tuỳ ý.
+- [x] FE: tab "Hệ thống" trong trang host.
 - **Nghiệm thu:** liệt kê đúng trên SSH server thử; tên unit chứa ký tự lạ bị từ chối.
 
 ### M09 (P1) Xem log trực tiếp
-- [ ] WS (dùng lại cơ chế ticket của terminal) stream `journalctl -u <unit> -f` hoặc `tail -f <file>`.
-- [ ] Whitelist: unit theo regex, file chỉ trong thư mục cho phép (`/var/log`, thư mục project); chặn `..` và symlink thoát thư mục.
-- [ ] Giới hạn thời gian stream và tốc độ dòng; ngắt khi client đóng.
+- [x] WS (dùng lại cơ chế ticket của terminal) stream `journalctl -u <unit> -f` hoặc `tail -f <file>`.
+- [x] Whitelist: unit theo regex, file chỉ trong thư mục cho phép (`/var/log`, thư mục project); chặn `..` và symlink thoát thư mục.
+- [x] Giới hạn thời gian stream và tốc độ dòng; ngắt khi client đóng.
 - **Nghiệm thu:** xem được log nginx/pm2; đường dẫn ngoài whitelist bị từ chối.
 
 ### M10 (P1) Giám sát HTTP và hạn SSL
-- [ ] Entity `HttpMonitor` (`url`, `intervalSec`, `expectedStatus`, `timeoutMs`); thu `statusCode`, `responseMs`, `sslExpiresAt`.
-- [ ] URL đi qua SSRF guard (resolve IP rồi mới gọi).
-- [ ] Cảnh báo khi down, chậm, hoặc SSL còn < 14 ngày (tái dùng M05/M06).
-- [ ] FE: trang "Website" với trạng thái, thời gian phản hồi, hạn SSL.
+- [x] Entity `HttpMonitor` (`url`, `intervalSec`, `expectedStatus`, `timeoutMs`); thu `statusCode`, `responseMs`, `sslExpiresAt`.
+- [x] URL đi qua SSRF guard (resolve IP rồi mới gọi).
+- [x] Cảnh báo khi down, chậm, hoặc SSL còn < 14 ngày (tái dùng M05/M06).
+- [x] FE: trang "Website" với trạng thái, thời gian phản hồi, hạn SSL.
 - **Nghiệm thu:** theo dõi 1 website thật; trỏ URL nội bộ bị chặn khi `ALLOW_PRIVATE_HOSTS=false`.
 
 ### M11 (P2) Endpoint `/metrics` kiểu Prometheus
-- [ ] `prom-client`: số phiên SSH đang mở, số deploy, lỗi theo loại, độ trễ HTTP.
-- [ ] Bảo vệ bằng token riêng (`METRICS_TOKEN`) hoặc chỉ cho mạng nội bộ; mặc định tắt.
+- [x] `prom-client`: số phiên SSH đang mở, số deploy, lỗi theo loại, độ trễ HTTP.
+- [x] Bảo vệ bằng token riêng (`METRICS_TOKEN`) hoặc chỉ cho mạng nội bộ; mặc định tắt.
 - **Nghiệm thu:** Prometheus scrape được; không lộ khi không có token.
 
 ---

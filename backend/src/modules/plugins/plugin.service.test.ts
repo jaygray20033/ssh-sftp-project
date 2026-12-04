@@ -182,6 +182,73 @@ describe('PluginService session hooks', () => {
     await expect(PluginService.emitSessionStart(startContext)).resolves.toBeUndefined()
     expect(readEvents(outFile).map((event) => event.hook)).toEqual(['start'])
   })
+
+  it('emits onHostDown, onHostUp and onAlert with non-sensitive fields only and isolates throwing plugins', async () => {
+    const root = newRoot()
+    const outFile = path.join(root, 'alert-events.log')
+    writePlugin(
+      root,
+      'a-crasher',
+      ['onHostDown', 'onAlert'],
+      'module.exports = { onHostDown: () => { throw new Error("crash") }, onAlert: async () => { throw new Error("crash") } }'
+    )
+    writePlugin(
+      root,
+      'b-monitor',
+      ['onHostDown', 'onHostUp', 'onAlert'],
+      `'use strict'
+const fs = require('node:fs')
+const rec = (hook, ctx) => fs.appendFileSync(${JSON.stringify(outFile)}, JSON.stringify({ hook, ctx, frozen: Object.isFrozen(ctx) }) + '\\n')
+module.exports = {
+  onHostDown: (ctx) => rec('down', ctx),
+  onHostUp: (ctx) => rec('up', ctx),
+  onAlert: (ctx) => rec('alert', ctx)
+}`
+    )
+
+    PluginService.load(root)
+
+    await PluginService.emitHostDown({
+      hostLabel: 'db-primary',
+      state: 'down',
+      at: '2026-12-04T10:00:00.000Z',
+      ...({ ip: '10.0.0.5', encryptedSecret: 'v1:secret' } as Record<string, unknown>)
+    })
+    await PluginService.emitHostUp({
+      hostLabel: 'db-primary',
+      state: 'up',
+      at: '2026-12-04T10:02:00.000Z'
+    })
+    await PluginService.emitAlert({
+      hostLabel: 'db-primary',
+      metric: 'disk',
+      value: 94.1,
+      state: 'firing',
+      at: '2026-12-04T10:03:00.000Z',
+      ...({ hostname: '10.0.0.5', password: 'secret' } as Record<string, unknown>)
+    })
+
+    const events = readEvents(outFile)
+    expect(events.map((e) => e.hook)).toEqual(['down', 'up', 'alert'])
+    expect(events[0]).toEqual({
+      hook: 'down',
+      ctx: { hostLabel: 'db-primary', state: 'down', at: '2026-12-04T10:00:00.000Z' },
+      frozen: true
+    })
+    expect(events[2]).toEqual({
+      hook: 'alert',
+      ctx: {
+        hostLabel: 'db-primary',
+        metric: 'disk',
+        value: 94.1,
+        state: 'firing',
+        at: '2026-12-04T10:03:00.000Z'
+      },
+      frozen: true
+    })
+    expect(JSON.stringify(events)).not.toContain('10.0.0.5')
+    expect(JSON.stringify(events)).not.toContain('secret')
+  })
 })
 
 describe('PluginService.registerRoutes', () => {

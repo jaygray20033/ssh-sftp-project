@@ -75,6 +75,14 @@ services:
       SESSION_LOG_RETENTION_DAYS: ${SESSION_LOG_RETENTION_DAYS:-90}
       # Plugins: /app/plugins is the repository plugins/ folder, mounted read-only.
       PLUGINS_DIR: ${PLUGINS_DIR:-/app/plugins}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      METRICS_INTERVAL_SEC: ${METRICS_INTERVAL_SEC:-60}
+      METRICS_RETENTION_DAYS: ${METRICS_RETENTION_DAYS:-14}
+      LOG_ALLOWED_DIRS: ${LOG_ALLOWED_DIRS:-/var/log,/var/www}
+      LOG_STREAM_MAX_MINUTES: ${LOG_STREAM_MAX_MINUTES:-15}
+      LOG_STREAM_MAX_LINES_PER_SEC: ${LOG_STREAM_MAX_LINES_PER_SEC:-100}
+      PROMETHEUS_METRICS_ENABLED: ${PROMETHEUS_METRICS_ENABLED:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     volumes:
       # Keep session recordings across container rebuilds.
       - shelldeck-recordings:/app/${RECORDINGS_DIR:-recordings}

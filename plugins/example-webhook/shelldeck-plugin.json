@@ -1,6 +1,6 @@
 {
   "name": "example-webhook",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "index.js",
-  "hooks": ["onSessionStart", "onSessionEnd", "registerRoutes"]
+  "hooks": ["onSessionStart", "onSessionEnd", "onHostDown", "onHostUp", "onAlert", "registerRoutes"]
 }

@@ -296,3 +296,210 @@ export interface SftpEntry {
   // Owner from the "ls -l" long format (may be empty).
   owner: string
 }
+
+// ─── Alerts (M05) ────────────────────────────────────────────────────────────
+
+export type AlertMetric = 'cpu' | 'mem' | 'disk' | 'load' | 'down'
+export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq'
+export type AlertState = 'firing' | 'resolved'
+
+export interface AlertRule {
+  id: string
+  name: string
+  hostId: string | null
+  metric: AlertMetric
+  operator: AlertOperator
+  threshold: number
+  forSeconds: number
+  cooldownSec: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateAlertRuleRequest {
+  name?: string
+  hostId?: string | null
+  metric: AlertMetric
+  operator: AlertOperator
+  threshold: number
+  forSeconds: number
+  cooldownSec: number
+  enabled?: boolean
+}
+
+export type UpdateAlertRuleRequest = Partial<CreateAlertRuleRequest>
+
+export interface PaginatedAlertRules {
+  entries: AlertRule[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+export interface AlertEvent {
+  id: string
+  ruleId: string | null
+  hostId: string | null
+  httpMonitorId?: string | null
+  hostLabel: string
+  metric: string
+  state: AlertState
+  value: number
+  threshold: number
+  startedAt: string
+  resolvedAt: string | null
+  createdAt: string
+}
+
+export interface PaginatedAlertEvents {
+  entries: AlertEvent[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+// ─── Notification Channels (M06) ─────────────────────────────────────────────
+
+export type NotificationChannelType = 'telegram' | 'webhook' | 'email'
+
+export interface NotificationChannel {
+  id: string
+  name: string
+  type: NotificationChannelType
+  enabled: boolean
+  hasBotToken: boolean
+  hasSecret: boolean
+  chatId: string | null
+  webhookUrl: string | null
+  emailTo: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type CreateNotificationChannelRequest =
+  | {
+      name?: string
+      type: 'telegram'
+      config: { botToken: string; chatId: string }
+      enabled?: boolean
+    }
+  | {
+      name?: string
+      type: 'webhook'
+      config: { url: string; secret?: string }
+      enabled?: boolean
+    }
+  | {
+      name?: string
+      type: 'email'
+      config: { to: string }
+      enabled?: boolean
+    }
+
+export interface UpdateNotificationChannelRequest {
+  name?: string
+  enabled?: boolean
+  config?: {
+    botToken?: string
+    chatId?: string
+    url?: string
+    secret?: string | null
+    to?: string
+  }
+}
+
+// ─── Host System Inspector (M08) & Live Logs (M09) ───────────────────────────
+
+export interface ProcessInfo {
+  pid: number
+  user: string
+  cpuPercent: number | null
+  memPercent: number | null
+  command: string
+}
+
+export interface ListeningPortInfo {
+  proto: string
+  state: string
+  localAddress: string
+  port: number | null
+  peerAddress: string
+}
+
+export interface ContainerInfo {
+  id: string
+  name: string
+  image: string
+  status: string
+  ports: string
+}
+
+export interface SystemSnapshot {
+  collectedAt: string
+  processes: ProcessInfo[]
+  ports: ListeningPortInfo[]
+  docker: {
+    available: boolean
+    containers: ContainerInfo[]
+  }
+}
+
+export interface ServiceStatusInfo {
+  unit: string
+  status: string
+  active: boolean
+  available: boolean
+}
+
+export type LogSourceType = 'file' | 'journal'
+
+export interface CreateLogTicketRequest {
+  hostId: string
+  source: LogSourceType
+  target: string
+  lines?: number
+}
+
+export type LogStreamServerMessage =
+  | { type: 'ready'; target: string; source: LogSourceType }
+  | { type: 'line'; data: string }
+  | { type: 'throttled'; dropped: number }
+  | { type: 'error'; code: string; message: string }
+  | { type: 'closed'; reason: string }
+
+// ─── Website HTTP & SSL Monitors (M10) ───────────────────────────────────────
+
+export type HttpMonitorStatus = 'up' | 'down' | 'unknown'
+
+export interface HttpMonitor {
+  id: string
+  name: string
+  url: string
+  intervalSec: number
+  expectedStatus: number
+  timeoutMs: number
+  slowThresholdMs: number
+  enabled: boolean
+  lastStatus: HttpMonitorStatus
+  statusCode: number | null
+  responseMs: number | null
+  sslExpiresAt: string | null
+  sslDaysRemaining: number | null
+  lastError: string | null
+  lastCheckedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateHttpMonitorRequest {
+  name?: string
+  url: string
+  intervalSec?: number
+  expectedStatus?: number
+  timeoutMs?: number
+  slowThresholdMs?: number
+  enabled?: boolean
+}
+
+export type UpdateHttpMonitorRequest = Partial<CreateHttpMonitorRequest>

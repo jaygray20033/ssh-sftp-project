@@ -35,3 +35,9 @@
 - Tiện ích dùng chung (Q03): `shell-quote` (quote an toàn cho POSIX shell), `mask-secrets` (che secret trong log),
   `ssh-exec-stream` (exec SSH có timeout + abort), đều có test.
 - Threat model "chạy lệnh từ xa" trong `docs/security.md` (Q01): ai chạy gì, giới hạn, rủi ro ↔ task.
+- Luật cảnh báo và sự kiện cảnh báo (M05): bảng `alert_rules` và `alert_events`, máy trạng thái đánh giá sau mỗi chu kỳ thu metrics (`forSeconds`, `cooldownSec`), API CRUD `/alert-rules` và phân trang `/alert-events`.
+- Kênh thông báo (M06): bảng `notification_channels` mã hoá AES-256-GCM, hỗ trợ Telegram Bot API, Webhook ký HMAC `X-ShellDeck-Signature` qua SSRF guard (timeout 5s, retry tối đa 3 lần với backoff) và Email; nút "Gửi thử" và trang `/alerts`, không bao giờ trả lại token/secret.
+- Hook plugin cảnh báo (M07): thêm `onHostDown`, `onHostUp`, `onAlert` (chỉ truyền trường không nhạy cảm, đóng băng object), cập nhật `plugins/example-webhook` và `docs/plugin-guide.md`.
+- Xem hệ thống chỉ đọc (M08) và xem log trực tiếp (M09): endpoint whitelist lệnh cố định (`ps`, `ss -ltn`, `docker ps`, `systemctl is-active` với regex tên unit chặt) + WebSocket `/api/v1/logs/ws` dùng ticket một lần (kiểm tra whitelist thư mục, chặn `..` và symlink thoát thư mục qua `readlink -f`, giới hạn thời gian và tốc độ dòng), tab "Hệ thống" và "Xem log" trong trang host.
+- Giám sát HTTP & hạn SSL (M10): bảng `http_monitors`, kiểm tra qua SSRF guard ghim IP, đọc hạn chứng chỉ TLS, tự động cảnh báo khi down/chậm/SSL < 14 ngày và trang giao diện `/websites`.
+- Endpoint `/metrics` kiểu Prometheus (M11): dùng `prom-client` xuất số phiên SSH đang mở, số deploy, lỗi theo loại và histogram độ trễ HTTP; mặc định tắt (`PROMETHEUS_METRICS_ENABLED=false`), bảo vệ bằng `METRICS_TOKEN` hoặc giới hạn mạng nội bộ.

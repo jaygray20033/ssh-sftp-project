@@ -4,6 +4,7 @@ import { sshTestRateLimiterMiddleware, validateBody, validateQuery } from '@comm
 
 import MetricsHostRoute from '@modules/metrics/metrics-host.route'
 import SftpRoute from '@modules/sftp/sftp.route'
+import SystemHostRoute from '@modules/system/system-host.route'
 
 import { CreateHostBodySchema, ListHostsQuerySchema, TrustHostKeyBodySchema, UpdateHostBodySchema } from './dto'
 import HostController from './host.controller'
@@ -22,5 +23,7 @@ router.post('/:id/trust-host-key', validateBody(TrustHostKeyBodySchema), HostCon
 router.use(SftpRoute)
 // M03: metrics endpoints live under /hosts/:id/metrics*.
 router.use(MetricsHostRoute)
+// M08: read-only process/service/container/port inspector under /hosts/:id/system/*.
+router.use(SystemHostRoute)
 
 export default router
