@@ -1,0 +1,20 @@
+module.exports = {
+  apps: [
+    {
+      name: '{{pm2AppName}}',
+      cwd: '{{deployPath}}/current',
+      script: '{{pm2Script}}',
+{{#if pm2Args}}
+      args: '{{pm2Args}}',
+{{/if}}
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      max_memory_restart: '512M',
+      env: {
+        NODE_ENV: 'production',
+        PORT: {{appPort}}
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Wand2,
   Webhook
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -167,6 +168,15 @@ export default function ProjectDetailPage() {
           >
             <RotateCcw size={14} />
             Rollback
+          </button>
+
+          <button
+            onClick={() => navigate(`/generator?projectId=${project.id}`)}
+            className='flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer'
+            style={{ background: 'var(--color-bg)', border: '1.5px solid var(--color-border)' }}
+          >
+            <Wand2 size={14} />
+            Tự sinh CI/CD
           </button>
 
           <button

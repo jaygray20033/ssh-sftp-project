@@ -24,6 +24,14 @@ jobs:
       - run: pnpm lint
       - run: pnpm type-check
       - run: pnpm test
+      - run: pnpm verify:generator /tmp/shelldeck-gen-samples
+      - name: Lint generated GitHub workflows with actionlint and Dockerfiles with hadolint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) 1.7.7 /tmp
+          find /tmp/shelldeck-gen-samples -path '*/.github/workflows/*.yml' -print0 | xargs -0 /tmp/actionlint
+          for df in /tmp/shelldeck-gen-samples/*/Dockerfile; do
+            docker run --rm -i ghcr.io/hadolint/hadolint < "$df"
+          done
       - run: pnpm build
 
   frontend:

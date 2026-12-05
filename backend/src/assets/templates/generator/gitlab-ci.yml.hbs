@@ -1,0 +1,74 @@
+stages:
+  - verify
+  - deploy
+
+{{#if enableCache}}
+{{#if gitlabCachePath}}
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - "{{gitlabCachePath}}"
+
+{{/if}}
+{{/if}}
+verify:
+  stage: verify
+  image: "{{gitlabImage}}"
+  script:
+{{#if isPnpm}}
+    - corepack enable && corepack prepare pnpm@latest --activate
+{{/if}}
+{{#if installCommand}}
+    - {{installCommand}}
+{{/if}}
+{{#if runLint}}
+    - {{lintCommand}}
+{{/if}}
+{{#if runTests}}
+    - {{testCommand}}
+{{/if}}
+{{#if buildCommand}}
+    - {{buildCommand}}
+{{/if}}
+{{#if isStaticOrUnknown}}
+    - test -d .
+{{/if}}
+
+deploy_production:
+  stage: deploy
+  image: alpine:3.20
+  needs:
+    - verify
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "{{branch}}"'
+  before_script:
+{{#if isShelldeckWebhook}}
+    - apk add --no-cache curl openssl util-linux
+{{else}}
+    - apk add --no-cache openssh-client
+{{/if}}
+  script:
+{{#if isShelldeckWebhook}}
+    - |
+      set -eu
+      PAYLOAD=$(printf '{"ref":"refs/heads/%s","after":"%s"}' "{{branch}}" "$CI_COMMIT_SHA")
+      HEX_DIGEST="$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$SHELLDECK_WEBHOOK_SECRET" -hex | awk '{print $NF}')"
+      SIGNATURE="sha256=${HEX_DIGEST}"
+      DELIVERY_ID="$(uuidgen)"
+      curl --fail --silent --show-error -X POST "$SHELLDECK_WEBHOOK_URL" \
+        -H "Content-Type: application/json" \
+        -H "X-GitHub-Event: push" \
+        -H "X-GitHub-Delivery: $DELIVERY_ID" \
+        -H "X-Hub-Signature-256: $SIGNATURE" \
+        --data-raw "$PAYLOAD"
+{{else}}
+    - |
+      set -eu
+      KEY_FILE="/tmp/deploy_key"
+      trap 'rm -f "$KEY_FILE"' EXIT
+      printf '%s\n' "$SSH_PRIVATE_KEY" > "$KEY_FILE"
+      chmod 600 "$KEY_FILE"
+      PORT_ARG="${SSH_PORT:-22}"
+      ssh -i "$KEY_FILE" -p "$PORT_ARG" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
+        "cd '{{deployPath}}' && git fetch origin '{{branch}}' && git checkout '{{branch}}' && git pull --ff-only origin '{{branch}}'{{#if installCommand}} && {{installCommand}}{{/if}}{{#if buildCommand}} && {{buildCommand}}{{/if}}{{#if restartRemoteCmd}} && {{restartRemoteCmd}}{{/if}}"
+{{/if}}

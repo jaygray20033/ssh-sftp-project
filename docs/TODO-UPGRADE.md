@@ -234,49 +234,49 @@ Nếu thời gian gấp: **Pha 1 + C01–C05** là lựa chọn ít rủi ro nh�
 ## C — Tự sinh CI/CD
 
 ### C01 (P0) Bộ nhận diện stack
-- [ ] `modules/generator/stack-detector.ts` — hàm thuần: nhận danh sách file và nội dung vài file chính (`package.json`, `Dockerfile`, `docker-compose.yml`, `composer.json`, `requirements.txt`, `pnpm-lock.yaml`/`yarn.lock`/`package-lock.json`).
-- [ ] Trả về: ngôn ngữ, framework (Express, NestJS, Next.js, Vite/React, Laravel, ...), package manager, Node version (từ `engines`/`.nvmrc`), script build/test/start, có Docker hay không.
-- [ ] Test với mẫu fixture của từng loại project.
+- [x] `modules/generator/stack-detector.ts` — hàm thuần: nhận danh sách file và nội dung vài file chính (`package.json`, `Dockerfile`, `docker-compose.yml`, `composer.json`, `requirements.txt`, `pnpm-lock.yaml`/`yarn.lock`/`package-lock.json`).
+- [x] Trả về: ngôn ngữ, framework (Express, NestJS, Next.js, Vite/React, Laravel, ...), package manager, Node version (từ `engines`/`.nvmrc`), script build/test/start, có Docker hay không.
+- [x] Test với mẫu fixture của từng loại project.
 - **Nghiệm thu:** nhận diện đúng ≥ 5 loại project mẫu; input lạ trả `unknown` chứ không lỗi.
 
 ### C02 (P0) Mẫu sinh file
-- [ ] Chọn engine template (Handlebars/EJS), thêm vào `THIRD_PARTY_LICENSES.md`.
-- [ ] Template: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.gitlab-ci.yml`, `Dockerfile` (multi-stage), `docker-compose.yml`, cấu hình Nginx (reverse proxy + HTTPS), `ecosystem.config.js` (pm2).
-- [ ] Template lưu thành file riêng trong `backend/src/assets/templates/generator/` (không nhúng chuỗi trong code).
+- [x] Chọn engine template (Handlebars/EJS), thêm vào `THIRD_PARTY_LICENSES.md`.
+- [x] Template: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.gitlab-ci.yml`, `Dockerfile` (multi-stage), `docker-compose.yml`, cấu hình Nginx (reverse proxy + HTTPS), `ecosystem.config.js` (pm2).
+- [x] Template lưu thành file riêng trong `backend/src/assets/templates/generator/` (không nhúng chuỗi trong code).
 - **Nghiệm thu:** render ra file hợp lệ cho từng stack ở C01.
 
 ### C03 (P0) API preview
-- [ ] `POST /generator/preview` nhận `{ stack, options }` (provider `github|gitlab`, kiểu deploy `ssh|shelldeck-webhook`, Node version, branch, bật cache/test) → trả `files: [{ path, content }]`.
-- [ ] `POST /generator/detect` nhận danh sách file/manifest → trả stack (có thể lấy file từ host qua SFTP theo `projectId` — dùng lại `SftpService`).
-- [ ] Giới hạn kích thước input; **không** nhận hay trả secret; chỉ sinh placeholder `${{ secrets.X }}`.
-- [ ] Test: YAML sinh ra parse được (dùng thư viện `yaml`), không chứa secret thật, đúng cấu trúc job.
+- [x] `POST /generator/preview` nhận `{ stack, options }` (provider `github|gitlab`, kiểu deploy `ssh|shelldeck-webhook`, Node version, branch, bật cache/test) → trả `files: [{ path, content }]`.
+- [x] `POST /generator/detect` nhận danh sách file/manifest → trả stack (có thể lấy file từ host qua SFTP theo `projectId` — dùng lại `SftpService`).
+- [x] Giới hạn kích thước input; **không** nhận hay trả secret; chỉ sinh placeholder `${{ secrets.X }}`.
+- [x] Test: YAML sinh ra parse được (dùng thư viện `yaml`), không chứa secret thật, đúng cấu trúc job.
 - **Nghiệm thu:** gọi preview ra đủ file cho từng tuỳ chọn.
 
 ### C04 (P0) Wizard giao diện
-- [ ] Wizard 3 bước: Chọn project/nguồn → Xác nhận stack & tuỳ chọn → Xem trước file.
-- [ ] Xem trước có tab từng file, nút Copy, Tải từng file, **Tải ZIP** (dùng `jszip` hoặc tạo ZIP phía server).
-- [ ] Cho chỉnh stack nếu nhận diện sai trước khi sinh.
-- [ ] Danh sách "secrets cần thêm vào GitHub/GitLab" hiển thị kèm file sinh ra.
+- [x] Wizard 3 bước: Chọn project/nguồn → Xác nhận stack & tuỳ chọn → Xem trước file.
+- [x] Xem trước có tab từng file, nút Copy, Tải từng file, **Tải ZIP** (dùng `jszip` hoặc tạo ZIP phía server).
+- [x] Cho chỉnh stack nếu nhận diện sai trước khi sinh.
+- [x] Danh sách "secrets cần thêm vào GitHub/GitLab" hiển thị kèm file sinh ra.
 - **Nghiệm thu:** từ một project thật sinh được bộ file, dán vào repo và pipeline chạy.
 
 ### C05 (P1) Workflow deploy gọi ngược ShellDeck
-- [ ] Tuỳ chọn "deploy qua ShellDeck": workflow gọi webhook D09 (có chữ ký HMAC) thay vì giữ SSH key trong GitHub Secrets.
-- [ ] Hướng dẫn từng bước trong UI (đặt secret, test webhook).
+- [x] Tuỳ chọn "deploy qua ShellDeck": workflow gọi webhook D09 (có chữ ký HMAC) thay vì giữ SSH key trong GitHub Secrets.
+- [x] Hướng dẫn từng bước trong UI (đặt secret, test webhook).
 - **Nghiệm thu:** CI xanh → ShellDeck tự deploy; hướng dẫn đúng khi làm theo.
 
 ### C06 (P2) Commit / tạo PR thẳng vào repo
-- [ ] GitHub OAuth App (scope tối thiểu), token mã hoá; sinh nhánh `shelldeck/ci-setup` và mở PR chứa các file.
-- [ ] Không ghi đè file đã có; nếu trùng thì hiển thị diff để người dùng chọn.
+- [x] GitHub OAuth App (scope tối thiểu), token mã hoá; sinh nhánh `shelldeck/ci-setup` và mở PR chứa các file.
+- [x] Không ghi đè file đã có; nếu trùng thì hiển thị diff để người dùng chọn.
 - **Nghiệm thu:** PR được tạo trên repo thử; thu hồi token xoá sạch dữ liệu.
 
 ### C07 (P2) Gợi ý bằng AI (tuỳ chọn, tự mang API key)
-- [ ] Mặc định **tắt**; người dùng tự nhập API key (mã hoá) hoặc chạy hoàn toàn offline bằng template.
-- [ ] Chỉ gửi manifest đã lược (không gửi `.env`, không gửi secret); hiển thị chính xác dữ liệu sẽ gửi trước khi gọi.
-- [ ] Kết quả AI luôn đi qua bước validate YAML/lint trước khi hiển thị.
+- [x] Mặc định **tắt**; người dùng tự nhập API key (mã hoá) hoặc chạy hoàn toàn offline bằng template.
+- [x] Chỉ gửi manifest đã lược (không gửi `.env`, không gửi secret); hiển thị chính xác dữ liệu sẽ gửi trước khi gọi.
+- [x] Kết quả AI luôn đi qua bước validate YAML/lint trước khi hiển thị.
 - **Nghiệm thu:** bật/tắt hoạt động đúng; không có request ra ngoài khi tắt (có test).
 
 ### C08 (P1) Kiểm tra file sinh ra
-- [ ] Test tự động: mọi tổ hợp (stack × provider × kiểu deploy) render ra YAML/Dockerfile hợp lệ; lint bằng `actionlint`/`hadolint` ở CI nếu khả thi.
+- [x] Test tự động: mọi tổ hợp (stack × provider × kiểu deploy) render ra YAML/Dockerfile hợp lệ; lint bằng `actionlint`/`hadolint` ở CI nếu khả thi.
 - **Nghiệm thu:** CI của ShellDeck fail nếu template sinh ra file lỗi.
 
 ---

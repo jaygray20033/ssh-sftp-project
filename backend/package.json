@@ -18,6 +18,7 @@
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/databases/cli-data-source.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify:generator": "ts-node -r tsconfig-paths/register src/modules/generator/export-samples.cli.ts",
     "prepare": "cd .. && husky backend/.husky || true"
   },
   "keywords": [],
@@ -35,6 +36,7 @@
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.1",
+    "handlebars": "^4.7.10",
     "helmet": "^8.1.0",
     "http-status-codes": "^2.3.0",
     "jsonwebtoken": "^9.0.3",
@@ -55,6 +57,7 @@
     "typeorm": "^0.3.28",
     "typeorm-naming-strategies": "^4.1.0",
     "ws": "^8.22.2",
+    "yaml": "^2.9.1",
     "zod": "^4.3.6"
   },
   "devDependencies": {

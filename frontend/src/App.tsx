@@ -20,6 +20,7 @@ import HostsPage from './pages/hosts'
 import HostDetailPage from './pages/hosts/detail'
 import ProjectsPage from './pages/projects'
 import ProjectDetailPage from './pages/projects/detail'
+import GeneratorPage from './pages/generator'
 import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
 import ReplayPage from './pages/replay'
@@ -122,6 +123,16 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <ProjectDetailPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/generator'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <GeneratorPage />
               </AppLayout>
             </ProtectedRoute>
           }

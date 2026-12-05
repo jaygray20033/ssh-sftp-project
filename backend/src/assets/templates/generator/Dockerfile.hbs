@@ -1,0 +1,106 @@
+{{#if isSpaStatic}}
+# Multi-stage Dockerfile for {{stackLabel}} (static Nginx runtime)
+{{#if isNodeEcosystem}}
+FROM node:{{nodeDockerTag}}-alpine AS builder
+WORKDIR /app
+{{#if isPnpm}}
+RUN corepack enable
+{{/if}}
+COPY package*.json ./
+{{#if isPnpm}}
+COPY pnpm-lock.yaml* ./
+{{/if}}
+{{#if isYarn}}
+COPY yarn.lock* ./
+{{/if}}
+RUN {{installCommand}}
+COPY . .
+{{#if buildCommand}}
+RUN {{buildCommand}}
+{{/if}}
+
+FROM nginx:1.27-alpine AS runner
+WORKDIR /usr/share/nginx/html
+COPY --from=builder /app/{{spaDistDir}} /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+{{else}}
+FROM nginx:1.27-alpine AS runner
+WORKDIR /usr/share/nginx/html
+COPY . /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+{{/if}}
+{{else if isNodeEcosystem}}
+# Multi-stage Dockerfile for {{stackLabel}}
+FROM node:{{nodeDockerTag}}-alpine AS builder
+WORKDIR /app
+{{#if isPnpm}}
+RUN corepack enable
+{{/if}}
+COPY package*.json ./
+{{#if isPnpm}}
+COPY pnpm-lock.yaml* ./
+{{/if}}
+{{#if isYarn}}
+COPY yarn.lock* ./
+{{/if}}
+RUN {{installCommand}}
+COPY . .
+{{#if buildCommand}}
+RUN {{buildCommand}}
+{{/if}}
+
+FROM node:{{nodeDockerTag}}-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+{{#if isPnpm}}
+RUN corepack enable
+{{/if}}
+USER node
+COPY --from=builder --chown=node:node /app /app
+EXPOSE {{appPort}}
+CMD {{{dockerCmdJson}}}
+{{else if isPhp}}
+# Multi-stage Dockerfile for {{stackLabel}}
+FROM composer:2.8 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock* ./
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+COPY . .
+RUN composer dump-autoload --optimize --no-dev
+
+FROM php:{{phpDockerTag}}-fpm-alpine AS runner
+WORKDIR /var/www/html
+COPY --from=vendor /app /var/www/html
+EXPOSE {{appPort}}
+CMD ["php-fpm"]
+{{else if isPython}}
+# Multi-stage Dockerfile for {{stackLabel}}
+FROM python:{{pythonDockerTag}}-slim AS builder
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+COPY requirements*.txt pyproject.toml* ./
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:{{pythonDockerTag}}-slim AS runner
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+COPY --from=builder /install /usr/local
+COPY . .
+EXPOSE {{appPort}}
+CMD {{{dockerCmdJson}}}
+{{else}}
+# Multi-stage Dockerfile fallback
+FROM alpine:3.20 AS builder
+WORKDIR /app
+COPY . .
+
+FROM nginx:1.27-alpine AS runner
+WORKDIR /usr/share/nginx/html
+COPY --from=builder /app /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+{{/if}}

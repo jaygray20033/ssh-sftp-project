@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "{{branch}}"
+  pull_request:
+    branches:
+      - "{{branch}}"
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Build and Verify ({{stackLabel}})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+{{#if isNodeEcosystem}}
+{{#if isPnpm}}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+{{/if}}
+
+      - name: Setup Node.js {{nodeVersion}}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "{{nodeVersion}}"
+{{#if enableCache}}
+{{#if nodeCacheMode}}
+          cache: "{{nodeCacheMode}}"
+{{/if}}
+{{/if}}
+
+      - name: Install dependencies
+        run: {{installCommand}}
+{{#if runLint}}
+
+      - name: Run linter
+        run: {{lintCommand}}
+{{/if}}
+{{#if runTests}}
+
+      - name: Run tests
+        run: {{testCommand}}
+{{/if}}
+{{#if buildCommand}}
+
+      - name: Build application
+        run: {{buildCommand}}
+{{/if}}
+{{/if}}
+{{#if isPhp}}
+
+      - name: Setup PHP {{phpVersion}}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "{{phpVersion}}"
+          coverage: none
+          tools: composer:v2
+{{#if hasNodeBuildInPhp}}
+
+      - name: Setup pnpm
+        if: hashFiles('pnpm-lock.yaml') != ''
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js {{nodeVersion}}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "{{nodeVersion}}"
+{{/if}}
+
+      - name: Install Composer dependencies
+        run: {{installCommand}}
+{{#if runLint}}
+
+      - name: Run code style check
+        run: {{lintCommand}}
+{{/if}}
+{{#if buildCommand}}
+
+      - name: Build frontend assets
+        run: {{buildCommand}}
+{{/if}}
+{{#if runTests}}
+
+      - name: Run test suite
+        run: {{testCommand}}
+{{/if}}
+{{/if}}
+{{#if isPython}}
+
+      - name: Setup Python {{pythonVersion}}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "{{pythonVersion}}"
+{{#if enableCache}}
+          cache: "pip"
+{{/if}}
+
+      - name: Install Python dependencies
+        run: {{installCommand}}
+{{#if runLint}}
+
+      - name: Run linter
+        run: {{lintCommand}}
+{{/if}}
+{{#if runTests}}
+
+      - name: Run tests
+        run: {{testCommand}}
+{{/if}}
+{{#if buildCommand}}
+
+      - name: Build static assets
+        run: {{buildCommand}}
+{{/if}}
+{{/if}}
+{{#if isStaticOrUnknown}}
+
+      - name: Verify repository structure
+        run: test -d .
+{{/if}}

@@ -6,6 +6,7 @@ import AlertEventRoute from '@modules/alerts/alert-event.route'
 import AlertRuleRoute from '@modules/alerts/alert-rule.route'
 import AuthRoute from '@modules/auth/auth.route'
 import DeploymentRoute from '@modules/deployments/deployment.route'
+import GeneratorRoute from '@modules/generator/generator.route'
 import HealthRoute from '@modules/health/health.route'
 import HostRoute from '@modules/hosts/host.route'
 import HttpMonitorRoute from '@modules/http-monitors/http-monitor.route'
@@ -29,6 +30,7 @@ router.use('/users', AuthenticateMiddleware.authenticate, UserRoute)
 router.use('/hosts', AuthenticateMiddleware.authenticate, HostRoute)
 router.use('/projects', AuthenticateMiddleware.authenticate, ProjectRoute)
 router.use('/deployments', AuthenticateMiddleware.authenticate, DeploymentRoute)
+router.use('/generator', AuthenticateMiddleware.authenticate, GeneratorRoute)
 router.use('/metrics', AuthenticateMiddleware.authenticate, MetricsRoute)
 router.use('/alert-rules', AuthenticateMiddleware.authenticate, AlertRuleRoute)
 router.use('/alert-events', AuthenticateMiddleware.authenticate, AlertEventRoute)

@@ -83,6 +83,13 @@ const googleEnvSchema = z.object({
   GOOGLE_CALLBACK_URL: z.url().default('http://localhost:8080/api/v1/auth/google/callback')
 })
 
+// GitHub OAuth App for CI/CD PR creation (C06) is optional: leave empty to disable.
+const githubEnvSchema = z.object({
+  GITHUB_CLIENT_ID: z.string().default(''),
+  GITHUB_CLIENT_SECRET: z.string().default(''),
+  GITHUB_CALLBACK_URL: z.string().default('')
+})
+
 const emailEnvSchema = z.object({
   EMAIL_PROVIDER: z.enum(['nodemailer', 'resend']).default('nodemailer'),
   MAIL_FROM: z.email().default('noreply@example.com'),
@@ -175,6 +182,7 @@ const envSchema = z.object({
   ...networkEnvSchema.shape,
   ...authEnvSchema.shape,
   ...googleEnvSchema.shape,
+  ...githubEnvSchema.shape,
   ...emailEnvSchema.shape,
   ...appEnvSchema.shape,
   ...terminalEnvSchema.shape,

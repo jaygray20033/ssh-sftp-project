@@ -648,3 +648,149 @@ export type DeployWsFrame =
   | { type: 'replay'; frames: DeployWsFrame[]; logExcerpt?: string }
   | { type: 'done'; status: DeploymentStatus }
   | { type: 'error'; code: string; message: string }
+
+// ─── CI/CD Generator (C01–C08) ───────────────────────────────────────────────
+
+export type StackLanguage = 'typescript' | 'javascript' | 'php' | 'python' | 'static' | 'unknown'
+export type StackFramework =
+  | 'express'
+  | 'nestjs'
+  | 'nextjs'
+  | 'vite-react'
+  | 'node'
+  | 'laravel'
+  | 'php'
+  | 'fastapi'
+  | 'django'
+  | 'flask'
+  | 'python'
+  | 'static'
+  | 'unknown'
+export type PackageManager = 'pnpm' | 'yarn' | 'npm' | 'composer' | 'pip' | 'none'
+export type CiProvider = 'github' | 'gitlab'
+export type DeployTarget = 'ssh' | 'shelldeck-webhook'
+export type AiProvider = 'openai' | 'gemini'
+export type GeneratedFileCategory = 'ci' | 'cd' | 'docker' | 'infra' | 'process'
+
+export interface EditableStackConfig {
+  language: StackLanguage
+  framework: StackFramework
+  packageManager: PackageManager
+  nodeVersion: string
+  phpVersion: string
+  pythonVersion: string
+  installCommand: string | null
+  buildCommand: string | null
+  testCommand: string | null
+  lintCommand: string | null
+  startCommand: string | null
+  appPort: number
+  buildOutputDir: string | null
+  hasDocker: boolean
+  hasDockerCompose: boolean
+}
+
+export interface DetectedStack extends EditableStackConfig {
+  runtimeVersion: string | null
+  hasTypeScript: boolean
+  detectedFrom: string[]
+}
+
+export interface DetectStackResponse {
+  stack: DetectedStack
+  source: 'manual' | 'project'
+  inspectedPath?: string
+  projectSummary?: {
+    id: string
+    name: string
+    repoUrl: string
+    branch: string
+    deployPath: string
+    hasWebhookSecret: boolean
+  }
+}
+
+export interface GeneratorOptions {
+  provider: CiProvider
+  deployTarget: DeployTarget
+  branch: string
+  nodeVersion?: string
+  enableCache: boolean
+  enableTests: boolean
+  enableLint: boolean
+  includeDockerfile: boolean
+  includeDockerCompose: boolean
+  includeNginx: boolean
+  includePm2: boolean
+  domain: string
+  deployPath: string
+  appName?: string
+  projectId?: string
+}
+
+export interface RenderedGeneratorFile {
+  path: string
+  content: string
+  category: GeneratedFileCategory
+  description: string
+}
+
+export interface RequiredCiSecret {
+  name: string
+  description: string
+  placeholder: string
+}
+
+export interface WebhookSetupGuide {
+  webhookEndpointTemplate: string
+  steps: string[]
+}
+
+export interface GeneratorPreviewResult {
+  files: RenderedGeneratorFile[]
+  requiredSecrets: RequiredCiSecret[]
+  webhookGuide: WebhookSetupGuide | null
+}
+
+export interface GitHubConnectionStatus {
+  configured: boolean
+  connected: boolean
+  username: string | null
+  scopes: string | null
+  connectedAt: string | null
+}
+
+export interface GitHubFileConflict {
+  path: string
+  existingContent: string
+  proposedContent: string
+  diff: string
+}
+
+export interface GitHubConflictCheckResult {
+  repo: string
+  baseBranch: string
+  conflicts: GitHubFileConflict[]
+}
+
+export interface GitHubPullRequestResult {
+  prUrl: string
+  prNumber: number
+  branchName: string
+  baseBranch: string
+  committedFiles: string[]
+  skippedFiles: string[]
+}
+
+export interface AiSettingsView {
+  enabled: boolean
+  provider: AiProvider
+  model: string
+  hasApiKey: boolean
+}
+
+export interface AiSuggestionResult {
+  files: RenderedGeneratorFile[]
+  notes: string[]
+  sentPayload: Record<string, unknown>
+}
