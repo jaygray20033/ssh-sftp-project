@@ -1,6 +1,6 @@
 import { IsNull, MoreThan } from 'typeorm'
 
-import { AuthTokenType } from '@common/constants'
+import { AuthTokenType, USER_ROLE } from '@common/constants'
 
 import { AuthToken } from '@entities/auth-token.entity'
 import { RefreshToken } from '@entities/refresh-token.entity'
@@ -24,7 +24,10 @@ class AuthRepository {
       const userRepo = manager.getRepository(User)
       const authTokenRepo = manager.getRepository(AuthToken)
 
-      const created = userRepo.create(userData)
+      const existingCount = await userRepo.count()
+      const role = existingCount === 0 ? USER_ROLE.ADMIN : USER_ROLE.OPERATOR
+
+      const created = userRepo.create({ ...userData, role })
       const savedUser = await userRepo.save(created)
 
       const tokenEntity = authTokenRepo.create({
@@ -39,8 +42,10 @@ class AuthRepository {
     })
   }
 
-  static createOAuthUser(data: { email: string; fullName: string; googleId: string; avatarUrl?: string | null }) {
-    const newUser = this.userRepo.create({ ...data, isEmailVerified: true })
+  static async createOAuthUser(data: { email: string; fullName: string; googleId: string; avatarUrl?: string | null }) {
+    const existingCount = await this.userRepo.count()
+    const role = existingCount === 0 ? USER_ROLE.ADMIN : USER_ROLE.OPERATOR
+    const newUser = this.userRepo.create({ ...data, role, isEmailVerified: true })
     return this.userRepo.save(newUser)
   }
 

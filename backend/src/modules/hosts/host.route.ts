@@ -2,7 +2,10 @@ import { Router } from 'express'
 
 import { sshTestRateLimiterMiddleware, validateBody, validateQuery } from '@common/middlewares'
 
+import CronHostRoute from '@modules/cron/cron-host.route'
 import MetricsHostRoute from '@modules/metrics/metrics-host.route'
+import NginxHostRoute from '@modules/nginx/nginx-host.route'
+import ProvisionHostRoute from '@modules/provision/provision-host.route'
 import SftpRoute from '@modules/sftp/sftp.route'
 import SystemHostRoute from '@modules/system/system-host.route'
 
@@ -25,5 +28,11 @@ router.use(SftpRoute)
 router.use(MetricsHostRoute)
 // M08: read-only process/service/container/port inspector under /hosts/:id/system/*.
 router.use(SystemHostRoute)
+// X03: Nginx configuration & Let's Encrypt HTTPS management under /hosts/:id/nginx/*.
+router.use(NginxHostRoute)
+// X04: User crontab management under /hosts/:id/cron*.
+router.use(CronHostRoute)
+// X05: Server provisioning pre-flight & step runner under /hosts/:id/provision/*.
+router.use(ProvisionHostRoute)
 
 export default router

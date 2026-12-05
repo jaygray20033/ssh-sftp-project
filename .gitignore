@@ -32,4 +32,6 @@ Thumbs.db
 .agent/
 .claude/
 
-/docs/
+# Local TODO checklists (not published to GitHub)
+/docs/TODO.md
+/docs/TODO-UPGRADE.md

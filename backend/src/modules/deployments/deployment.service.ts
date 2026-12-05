@@ -2,6 +2,7 @@ import { DeploymentStatus } from '@common/constants/deploy.constant'
 import { BadRequestError, NotFoundError } from '@common/errors'
 import { Paginated } from '@common/types'
 
+import { recordAudit } from '@modules/audit/audit.bus'
 import TicketService from '@modules/terminal/ticket.service'
 
 import DeployLogHub, { truncateLogExcerpt } from './deploy-log.hub'
@@ -63,6 +64,14 @@ class DeploymentService {
       // Brief pause so abort handler can persist cancelled state
       await new Promise((r) => setTimeout(r, 40))
     }
+
+    await recordAudit({
+      userId,
+      action: 'deploy.cancel',
+      targetType: 'deployment',
+      targetId: deployment.id,
+      metadata: { projectId: deployment.projectId }
+    })
 
     return this.getDeploymentById(id, userId)
   }

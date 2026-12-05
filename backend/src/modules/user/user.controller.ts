@@ -1,6 +1,6 @@
 import { Request, Response } from 'express'
 
-import { UpdateUserBody, UpdateUserPasswordBody } from './dto'
+import { ListUsersQuerySchema, UpdateUserBody, UpdateUserPasswordBody, UpdateUserRoleBody } from './dto'
 import UserService from './user.service'
 
 class UserController {
@@ -27,6 +27,19 @@ class UserController {
   static async deleteUser(req: Request, res: Response) {
     await UserService.deleteUser(req.user!.id)
     return res.status(204).send()
+  }
+
+  static async listUsers(req: Request, res: Response) {
+    const query = ListUsersQuerySchema.parse(req.query)
+    const users = await UserService.listUsers(query)
+    return res.ok({ users })
+  }
+
+  static async updateUserRole(req: Request, res: Response) {
+    const { role } = req.body as UpdateUserRoleBody
+    const targetId = String(req.params.id)
+    const user = await UserService.changeUserRole(req.user!, targetId, role, req.ip)
+    return res.ok({ user }, { message: 'User role updated successfully' })
   }
 }
 

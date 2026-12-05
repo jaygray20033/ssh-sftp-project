@@ -4,6 +4,7 @@ import AuthenticateMiddleware from '@common/middlewares/auth.middleware'
 
 import AlertEventRoute from '@modules/alerts/alert-event.route'
 import AlertRuleRoute from '@modules/alerts/alert-rule.route'
+import AuditRoute from '@modules/audit/audit.route'
 import AuthRoute from '@modules/auth/auth.route'
 import DeploymentRoute from '@modules/deployments/deployment.route'
 import GeneratorRoute from '@modules/generator/generator.route'
@@ -23,23 +24,26 @@ import GitHubWebhookRoute from '@modules/webhooks/github-webhook.route'
 
 const router = Router()
 
+const authAndRole = [AuthenticateMiddleware.authenticate, AuthenticateMiddleware.enforceViewerReadOnly]
+
 router.use('/auth', AuthRoute)
 router.use('/health', HealthRoute)
 router.use('/webhooks', GitHubWebhookRoute)
 router.use('/users', AuthenticateMiddleware.authenticate, UserRoute)
-router.use('/hosts', AuthenticateMiddleware.authenticate, HostRoute)
-router.use('/projects', AuthenticateMiddleware.authenticate, ProjectRoute)
-router.use('/deployments', AuthenticateMiddleware.authenticate, DeploymentRoute)
-router.use('/generator', AuthenticateMiddleware.authenticate, GeneratorRoute)
-router.use('/metrics', AuthenticateMiddleware.authenticate, MetricsRoute)
-router.use('/alert-rules', AuthenticateMiddleware.authenticate, AlertRuleRoute)
-router.use('/alert-events', AuthenticateMiddleware.authenticate, AlertEventRoute)
-router.use('/notification-channels', AuthenticateMiddleware.authenticate, NotificationRoute)
-router.use('/http-monitors', AuthenticateMiddleware.authenticate, HttpMonitorRoute)
-router.use('/terminal', AuthenticateMiddleware.authenticate, TerminalRoute)
-router.use('/logs', AuthenticateMiddleware.authenticate, LogRoute)
-router.use('/sessions', AuthenticateMiddleware.authenticate, SessionRoute)
-router.use('/snippets', AuthenticateMiddleware.authenticate, SnippetRoute)
-router.use('/plugins', AuthenticateMiddleware.authenticate, PluginRoute)
+router.use('/audit-logs', ...authAndRole, AuditRoute)
+router.use('/hosts', ...authAndRole, HostRoute)
+router.use('/projects', ...authAndRole, ProjectRoute)
+router.use('/deployments', ...authAndRole, DeploymentRoute)
+router.use('/generator', ...authAndRole, GeneratorRoute)
+router.use('/metrics', ...authAndRole, MetricsRoute)
+router.use('/alert-rules', ...authAndRole, AlertRuleRoute)
+router.use('/alert-events', ...authAndRole, AlertEventRoute)
+router.use('/notification-channels', ...authAndRole, NotificationRoute)
+router.use('/http-monitors', ...authAndRole, HttpMonitorRoute)
+router.use('/terminal', ...authAndRole, TerminalRoute)
+router.use('/logs', ...authAndRole, LogRoute)
+router.use('/sessions', ...authAndRole, SessionRoute)
+router.use('/snippets', ...authAndRole, SnippetRoute)
+router.use('/plugins', ...authAndRole, PluginRoute)
 
 export default router

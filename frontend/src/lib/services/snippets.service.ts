@@ -1,8 +1,5 @@
 import { http } from '../axios'
-import type { PaginatedSnippets, Snippet } from '../types'
-
-// B10 CRUD. The backend only stores commands — sending one to a terminal is
-// done client-side like typed keystrokes, never server-executed.
+import type { MultiHostSnippetRunResponse, PaginatedSnippets, Snippet } from '../types'
 
 export async function getSnippets(params: { limit?: number; offset?: number; search?: string } = {}) {
   const { data } = await http.get<{ snippets: PaginatedSnippets }>('/snippets', { params })
@@ -18,4 +15,12 @@ export async function deleteSnippet(id: string) {
   await http.delete(`/snippets/${id}`)
 }
 
-export const snippetsService = { getSnippets, createSnippet, deleteSnippet }
+export async function runSnippetAcrossHosts(
+  snippetId: string,
+  body: { hostIds: string[]; timeoutSec: number; confirmed: true }
+): Promise<MultiHostSnippetRunResponse> {
+  const { data } = await http.post<MultiHostSnippetRunResponse>(`/snippets/${snippetId}/run`, body)
+  return data
+}
+
+export const snippetsService = { getSnippets, createSnippet, deleteSnippet, runSnippetAcrossHosts }

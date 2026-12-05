@@ -2,8 +2,11 @@ import { env } from '@common/config'
 
 export const USER_ROLE = {
   ADMIN: 'admin',
-  USER: 'user'
+  OPERATOR: 'operator',
+  VIEWER: 'viewer'
 } as const
+
+export const USER_ROLES = ['admin', 'operator', 'viewer'] as const
 
 export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE]
 

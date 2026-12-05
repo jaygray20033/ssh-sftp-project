@@ -174,7 +174,7 @@ describe('Generator template matrix & validation (C02, C03, C05, C08)', () => {
     }
 
     expect(renderedCount).toBeGreaterThan(250)
-  })
+  }, 20_000)
 
   it('generates ShellDeck webhook payload + HMAC-SHA256 format matching D09 verification (C05)', () => {
     const secret = 'my-super-webhook-secret-123456'

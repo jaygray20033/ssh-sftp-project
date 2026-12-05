@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 
-import { CreateSnippetBody, ListSnippetsQuerySchema, UpdateSnippetBody } from './dto'
+import { CreateSnippetBody, ListSnippetsQuerySchema, RunSnippetMultiHostBody, UpdateSnippetBody } from './dto'
+import SnippetRunnerService from './snippet-runner.service'
 import SnippetService from './snippet.service'
 
 class SnippetController {
@@ -32,6 +33,16 @@ class SnippetController {
   static async deleteSnippet(req: Request, res: Response) {
     await SnippetService.deleteSnippet(req.params.id as string, req.user!.id)
     return res.ok(null, { message: 'Snippet deleted successfully' })
+  }
+
+  static async runSnippetOnHosts(req: Request, res: Response) {
+    const result = await SnippetRunnerService.runAcrossHosts(
+      req.user!,
+      String(req.params.id),
+      req.body as RunSnippetMultiHostBody,
+      req.ip
+    )
+    return res.ok(result, { message: 'Snippet executed across selected hosts' })
   }
 }
 

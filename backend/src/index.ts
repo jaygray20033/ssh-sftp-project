@@ -4,6 +4,8 @@ import env from '@common/config/env'
 import logger from '@common/config/logger'
 
 import AlertEvaluatorService from '@modules/alerts/alert.evaluator'
+import { registerAuditSink } from '@modules/audit/audit.bus'
+import AuditService from '@modules/audit/audit.service'
 import { attachDeployLogGateway, closeDeployLogGateway } from '@modules/deployments/deploy-log.gateway'
 import DeployRecoveryService from '@modules/deployments/deploy.recovery'
 import DeployRunner from '@modules/deployments/deploy.runner'
@@ -34,6 +36,7 @@ const bootstrap = async () => {
 
   await DeployRecoveryService.recoverIncompleteDeployments()
   HostService.onHostDeleted((hostId) => DeployRunner.cancelForHost(hostId))
+  registerAuditSink((evt) => AuditService.persist(evt))
 
   PluginService.load()
   PluginService.registerRoutes(PluginRoute)

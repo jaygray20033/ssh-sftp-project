@@ -109,7 +109,7 @@ export const AuthUserSchema = registry.register(
     username: z.string().nullable().meta({ example: 'kimnguen79' }),
     email: z.string().email().meta({ example: 'kimnguen79lc@gmail.com' }),
     fullName: z.string().meta({ example: 'Kim Nguyen' }),
-    role: z.enum(['user', 'admin']).meta({ example: 'user' }),
+    role: z.enum(['admin', 'operator', 'viewer']).meta({ example: 'operator' }),
     googleId: z.string().nullable().optional().meta({ example: null }),
     avatarUrl: z.string().url().nullable().optional().meta({ example: null }),
     isEmailVerified: z

@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import type { TwoFactorSetup } from '@lib/types'
 
+export type SettingsTabKey = 'profile' | 'security' | 'activity' | 'audit'
+
 interface SettingsUIState {
-  activeTab: 'profile' | 'security' | 'activity'
-  setActiveTab: (tab: 'profile' | 'security' | 'activity') => void
+  activeTab: SettingsTabKey
+  setActiveTab: (tab: SettingsTabKey) => void
   twoFASetup: TwoFactorSetup | null
   setTwoFASetup: (setup: TwoFactorSetup | null) => void
 }

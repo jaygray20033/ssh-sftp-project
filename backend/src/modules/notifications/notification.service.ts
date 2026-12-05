@@ -6,6 +6,8 @@ import { AppError, BadRequestError, NotFoundError } from '@common/errors'
 import { CryptoService } from '@common/services'
 import { assertSafeHttpUrl } from '@common/utils/safe-http'
 
+import { recordAudit } from '@modules/audit/audit.bus'
+
 import type { AlertEvent } from '@entities/alert-event.entity'
 import type { NotificationChannel } from '@entities/notification-channel.entity'
 
@@ -78,6 +80,15 @@ class NotificationService {
       userId
     })
 
+    await recordAudit({
+      userId,
+      action: 'notification_channel.create',
+      targetType: 'notification_channel',
+      targetId: channel.id,
+      targetLabel: channel.name,
+      metadata: { type: channel.type, enabled: channel.enabled }
+    })
+
     return toNotificationChannelResponse(channel)
   }
 
@@ -119,14 +130,30 @@ class NotificationService {
 
     if (Object.keys(updateData).length > 0) {
       await NotificationChannelRepository.update(id, userId, updateData)
+      await recordAudit({
+        userId,
+        action: 'notification_channel.update',
+        targetType: 'notification_channel',
+        targetId: current.id,
+        targetLabel: dto.name ?? current.name,
+        metadata: { type: current.type, configUpdated: dto.config !== undefined }
+      })
     }
 
     return this.getChannelById(id, userId)
   }
 
   static async deleteChannel(id: string, userId: string): Promise<void> {
-    await this.getOwnedChannel(id, userId)
+    const channel = await this.getOwnedChannel(id, userId)
     await NotificationChannelRepository.delete(id, userId)
+    await recordAudit({
+      userId,
+      action: 'notification_channel.delete',
+      targetType: 'notification_channel',
+      targetId: channel.id,
+      targetLabel: channel.name,
+      metadata: { type: channel.type }
+    })
   }
 
   static async testChannel(id: string, userId: string, deps?: DispatcherDependencies): Promise<{ ok: true }> {

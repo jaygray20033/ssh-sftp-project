@@ -1,3 +1,5 @@
+import type { UserRole } from '@common/constants'
+
 import { User } from '@entities/user.entity'
 
 import AppDataSource from '@databases/data-source'
@@ -9,6 +11,22 @@ class UserRepository {
 
   static getUserByUsername(username: string) {
     return this.userRepo.findOne({ where: { username } })
+  }
+
+  static findPaginated(limit: number, offset: number) {
+    return this.userRepo.findAndCount({
+      order: { createdAt: 'ASC' },
+      take: limit,
+      skip: offset
+    })
+  }
+
+  static countByRole(role: UserRole) {
+    return this.userRepo.count({ where: { role } })
+  }
+
+  static updateUserRole(id: string, role: UserRole) {
+    return this.userRepo.update({ id }, { role })
   }
 
   static updateUser(id: string, updateData: Partial<Pick<User, 'username' | 'fullName' | 'avatarUrl'>>) {

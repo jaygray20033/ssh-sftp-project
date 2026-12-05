@@ -32,6 +32,21 @@ export const ListSnippetsQueryExample = { limit: 20, offset: 0 } satisfies z.inp
 
 export const ListSnippetsQuerySchema = ListSnippetsQueryBaseSchema.meta({ example: ListSnippetsQueryExample })
 
+export const MULTI_HOST_SNIPPET_MAX_HOSTS = 10
+export const MULTI_HOST_SNIPPET_MAX_TIMEOUT_SEC = 60
+
+export const RunSnippetMultiHostBodySchema = z
+  .object({
+    hostIds: z
+      .array(z.uuid())
+      .min(1, 'Select at least one host')
+      .max(MULTI_HOST_SNIPPET_MAX_HOSTS, `Select at most ${MULTI_HOST_SNIPPET_MAX_HOSTS} hosts at once`),
+    timeoutSec: z.coerce.number().int().min(5).max(MULTI_HOST_SNIPPET_MAX_TIMEOUT_SEC).default(30),
+    confirmed: z.literal(true, { error: 'Explicit confirmation is required before running across multiple hosts' })
+  })
+  .strict()
+
 export type CreateSnippetBody = z.infer<typeof CreateSnippetBodySchema>
 export type UpdateSnippetBody = z.infer<typeof UpdateSnippetBodySchema>
 export type ListSnippetsQuery = z.infer<typeof ListSnippetsQuerySchema>
+export type RunSnippetMultiHostBody = z.infer<typeof RunSnippetMultiHostBodySchema>

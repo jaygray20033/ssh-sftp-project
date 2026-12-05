@@ -4,6 +4,7 @@ import { CryptoService } from '@common/services'
 import { Paginated } from '@common/types'
 import { assertSafeHttpUrl } from '@common/utils/safe-http'
 
+import { recordAudit } from '@modules/audit/audit.bus'
 import DeployRunner from '@modules/deployments/deploy.runner'
 import { DeploymentResponse, toDeploymentResponse } from '@modules/deployments/deployment.mapper'
 import DeploymentRepository from '@modules/deployments/deployment.repository'
@@ -75,6 +76,19 @@ class ProjectService {
       userId
     })
 
+    await recordAudit({
+      userId,
+      action: 'project.create',
+      targetType: 'project',
+      targetId: project.id,
+      targetLabel: project.name,
+      metadata: {
+        hostId: project.hostId,
+        preset: project.preset,
+        envKeyCount: Object.keys(envEntries).length
+      }
+    })
+
     return toProjectResponse(project, null)
   }
 
@@ -135,6 +149,20 @@ class ProjectService {
       await ProjectRepository.update(id, userId, data)
     }
 
+    if (dto.env !== undefined || dto.webhookSecret !== undefined) {
+      await recordAudit({
+        userId,
+        action: 'project.update_env',
+        targetType: 'project',
+        targetId: current.id,
+        targetLabel: dto.name ?? current.name,
+        metadata: {
+          changedEnvKeys: dto.env ? Object.keys(dto.env) : [],
+          webhookSecretChanged: dto.webhookSecret !== undefined
+        }
+      })
+    }
+
     return this.getProjectById(id, userId)
   }
 
@@ -144,6 +172,13 @@ class ProjectService {
       throw new ConflictError('Cancel the running deployment before deleting this project')
     }
     await ProjectRepository.delete(id, userId)
+    await recordAudit({
+      userId,
+      action: 'project.delete',
+      targetType: 'project',
+      targetId: project.id,
+      targetLabel: project.name
+    })
   }
 
   static async triggerDeploy(id: string, userId: string): Promise<DeploymentResponse> {
@@ -152,6 +187,14 @@ class ProjectService {
     const { deployment, completion } = await DeployRunner.startDeployment(project, host, DeploymentTrigger.MANUAL)
     // Run asynchronously in background; errors are captured inside executeDeployPipeline
     void completion.catch(() => {})
+    await recordAudit({
+      userId,
+      action: 'deploy.trigger',
+      targetType: 'deployment',
+      targetId: deployment.id,
+      targetLabel: project.name,
+      metadata: { projectId: project.id, branch: project.branch }
+    })
     return DeploymentService.getDeploymentById(deployment.id, userId)
   }
 
@@ -160,6 +203,14 @@ class ProjectService {
     const host = await HostService.getOwnedHost(project.hostId, userId)
     const { deployment, completion } = await DeployRunner.startRollback(project, host, dto.targetRelease)
     void completion.catch(() => {})
+    await recordAudit({
+      userId,
+      action: 'deploy.rollback',
+      targetType: 'deployment',
+      targetId: deployment.id,
+      targetLabel: project.name,
+      metadata: { projectId: project.id, targetRelease: dto.targetRelease ?? 'previous' }
+    })
     return toDeploymentResponse(deployment)
   }
 

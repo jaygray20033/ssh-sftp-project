@@ -5,12 +5,14 @@ export interface ApiErrorBody {
   timestamp?: string
 }
 
+export type UserRoleType = 'admin' | 'operator' | 'viewer'
+
 export interface AuthUser {
   id: string
   username: string | null
   email: string
   fullName: string
-  role: 'user' | 'admin'
+  role: UserRoleType | 'user'
   googleId: string | null
   avatarUrl: string | null
   isTwoFactorEnabled: boolean
@@ -793,4 +795,124 @@ export interface AiSuggestionResult {
   files: RenderedGeneratorFile[]
   notes: string[]
   sentPayload: Record<string, unknown>
+}
+
+// ─── Extensions: Multi-host Snippets, Audit/Roles, Nginx, Cron, Provision (X01–X05) ──
+
+export interface HostSnippetRunResult {
+  hostId: string
+  hostName: string
+  hostname: string
+  ok: boolean
+  exitCode: number | null
+  timedOut: boolean
+  durationMs: number
+  stdout: string
+  stderr: string
+}
+
+export interface MultiHostSnippetRunResponse {
+  snippetId: string
+  snippetName: string
+  command: string
+  timeoutSec: number
+  results: HostSnippetRunResult[]
+}
+
+export interface AuditLogEntry {
+  id: string
+  userId: string | null
+  actorEmail: string | null
+  action: string
+  targetType: string
+  targetId: string | null
+  targetLabel: string | null
+  metadata: Record<string, unknown> | null
+  ipAddress: string | null
+  createdAt: string
+}
+
+export interface PaginatedAuditLogs {
+  entries: AuditLogEntry[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+export interface PaginatedUsers {
+  entries: AuthUser[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+export type NginxLocation = 'conf.d' | 'sites-available'
+
+export interface NginxSiteSummary {
+  location: NginxLocation
+  name: string
+  enabled: boolean
+}
+
+export interface NginxOverviewResponse {
+  installed: boolean
+  active: boolean
+  certbotInstalled: boolean
+  sites: NginxSiteSummary[]
+}
+
+export interface NginxApplyResult {
+  applied: boolean
+  rolledBack: boolean
+  testOutput: string
+}
+
+export interface CertbotRunResult {
+  ok: boolean
+  exitCode: number | null
+  dryRun: boolean
+  output: string
+}
+
+export interface CronJobItem {
+  id: string
+  expression: string
+  command: string
+  label: string | null
+  enabled: boolean
+}
+
+export interface ProvisionPreflightReport {
+  ready: boolean
+  osId: string
+  osPrettyName: string
+  packageFamily: 'apt' | 'apk' | 'dnf' | 'unknown'
+  hasRootOrSudo: boolean
+  diskFreeMb: number
+  sshPort: number
+  installed: {
+    docker: boolean
+    dockerCompose: boolean
+    nginx: boolean
+    ufw: boolean
+    certbot: boolean
+  }
+  warnings: string[]
+}
+
+export interface ProvisionStepResult {
+  id: string
+  title: string
+  status: 'success' | 'skipped' | 'failed' | 'dry_run'
+  exitCode: number | null
+  durationMs: number
+  commandPreview: string
+  output: string
+}
+
+export interface ProvisionRunResponse {
+  dryRun: boolean
+  ok: boolean
+  preflight: ProvisionPreflightReport
+  steps: ProvisionStepResult[]
 }

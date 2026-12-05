@@ -3,6 +3,7 @@ import { ProfileSection } from './ProfileSection'
 import { PasswordSection } from './PasswordSection'
 import { TwoFASection } from './TwoFASection'
 import { SessionsSection } from './SessionsSection'
+import { AuditAndRolesSection } from './AuditAndRolesSection'
 import { DangerZone } from './DangerZone'
 
 export default function SettingsPage() {
@@ -11,7 +12,8 @@ export default function SettingsPage() {
   const tabs = [
     { key: 'profile' as const, label: 'Hồ sơ' },
     { key: 'security' as const, label: 'Bảo mật' },
-    { key: 'activity' as const, label: 'Phiên SSH' }
+    { key: 'activity' as const, label: 'Phiên SSH' },
+    { key: 'audit' as const, label: 'Audit & Vai trò' }
   ]
 
   return (
@@ -66,6 +68,7 @@ export default function SettingsPage() {
         </div>
       )}
       {activeTab === 'activity' && <SessionsSection />}
+      {activeTab === 'audit' && <AuditAndRolesSection />}
 
       <DangerZone />
     </div>

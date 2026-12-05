@@ -6,6 +6,9 @@ import { formatFromNow, formatUptime } from '@lib/format'
 import { MetricChart } from './components/MetricChart'
 import { HostSystemTab } from './components/HostSystemTab'
 import { HostLogsTab } from './components/HostLogsTab'
+import { HostNginxTab } from './components/HostNginxTab'
+import { HostCronTab } from './components/HostCronTab'
+import { HostProvisionTab } from './components/HostProvisionTab'
 import { useHostDetail } from './hooks'
 
 const RANGES: MetricsRange[] = ['1h', '6h', '24h', '7d']
@@ -40,7 +43,7 @@ const toNetworkRows = (points: MetricPoint[]) =>
 export default function HostDetailPage() {
   const { hostId = '' } = useParams()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<'metrics' | 'system' | 'logs'>('metrics')
+  const [activeTab, setActiveTab] = useState<'metrics' | 'system' | 'logs' | 'nginx' | 'cron' | 'provision'>('metrics')
   const { host, series, latest, range, setRange, refreshAll } = useHostDetail(hostId)
 
   const points = useMemo(() => series.data?.points ?? [], [series.data])
@@ -199,7 +202,10 @@ export default function HostDetailPage() {
               [
                 { key: 'metrics', label: 'Giám sát' },
                 { key: 'system', label: 'Hệ thống' },
-                { key: 'logs', label: 'Xem log' }
+                { key: 'logs', label: 'Xem log' },
+                { key: 'nginx', label: 'Nginx & HTTPS' },
+                { key: 'cron', label: 'Cron Jobs' },
+                { key: 'provision', label: 'Khởi tạo Server' }
               ] as const
             ).map((tab) => (
               <button
@@ -221,6 +227,12 @@ export default function HostDetailPage() {
             <HostSystemTab hostId={host.data.id} />
           ) : activeTab === 'logs' ? (
             <HostLogsTab hostId={host.data.id} />
+          ) : activeTab === 'nginx' ? (
+            <HostNginxTab hostId={host.data.id} />
+          ) : activeTab === 'cron' ? (
+            <HostCronTab hostId={host.data.id} />
+          ) : activeTab === 'provision' ? (
+            <HostProvisionTab hostId={host.data.id} />
           ) : (
             <>
               <div className='flex items-center gap-2 flex-wrap'>

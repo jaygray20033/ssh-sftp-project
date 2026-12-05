@@ -21,7 +21,7 @@ export class User extends BaseEntity {
   fullName: string
 
   @Index('IDX_users_role')
-  @Column({ type: 'enum', enum: USER_ROLE, default: USER_ROLE.USER })
+  @Column({ type: 'enum', enum: USER_ROLE, default: USER_ROLE.OPERATOR })
   role: UserRole
 
   @Exclude({ toPlainOnly: true })
