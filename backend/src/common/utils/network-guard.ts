@@ -53,25 +53,35 @@ export class UnresolvedHostError extends BadRequestError {
   }
 }
 
-/**
- * Resolves the hostname and returns the first allowed IP, which the caller must
- * connect to (protects against DNS rebinding). Throws when nothing is allowed.
- */
-export const resolveAllowedHostIp = async (hostname: string): Promise<string> => {
+export const resolveAllowedHostAddresses = async (
+  hostname: string
+): Promise<Array<{ address: string; family: 4 | 6 }>> => {
   if (net.isIP(hostname)) {
-    // Literal IP: still subject to the private-range checks.
     if (!env.ALLOW_PRIVATE_HOSTS && !isIpAllowed(hostname)) throw new HostNotAllowedError('This host is not allowed')
-    return hostname
+    return [{ address: hostname, family: net.isIP(hostname) === 6 ? 6 : 4 }]
   }
 
   const addresses = await dns.promises.lookup(hostname, { all: true, verbatim: true })
   if (addresses.length === 0) throw new UnresolvedHostError(hostname)
 
-  const allowed = addresses.find((address) =>
-    env.ALLOW_PRIVATE_HOSTS ? net.isIP(address.address) !== 0 : isIpAllowed(address.address)
-  )
-  if (!allowed) throw new HostNotAllowedError('This host is not allowed')
-  return allowed.address
+  const allowed = addresses
+    .filter((entry) => (env.ALLOW_PRIVATE_HOSTS ? net.isIP(entry.address) !== 0 : isIpAllowed(entry.address)))
+    .map((entry) => ({
+      address: entry.address,
+      family: (entry.family === 6 ? 6 : 4) as 4 | 6
+    }))
+
+  if (allowed.length === 0) throw new HostNotAllowedError('This host is not allowed')
+  return allowed
+}
+
+/**
+ * Resolves the hostname and returns the first allowed IP, which the caller must
+ * connect to (protects against DNS rebinding). Throws when nothing is allowed.
+ */
+export const resolveAllowedHostIp = async (hostname: string): Promise<string> => {
+  const allowed = await resolveAllowedHostAddresses(hostname)
+  return allowed[0].address
 }
 
 /** Resolve + reject private/loopback targets (no-op when ALLOW_PRIVATE_HOSTS=true). */

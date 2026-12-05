@@ -88,9 +88,12 @@ class LogStreamSession {
       })
       client.on('close', () => this.close('SSH connection closed', TerminalCloseCode.NORMAL))
 
+      const allowedDirs = this.ticket.extraAllowedDirs
+        ? [...env.LOG_ALLOWED_DIRS, ...this.ticket.extraAllowedDirs]
+        : env.LOG_ALLOWED_DIRS
       const verifiedTarget =
         this.ticket.source === 'file'
-          ? await resolveAndVerifyRemoteLogFile(client, this.ticket.target)
+          ? await resolveAndVerifyRemoteLogFile(client, this.ticket.target, allowedDirs)
           : validateLogUnit(this.ticket.target)
 
       if (this.closed) return

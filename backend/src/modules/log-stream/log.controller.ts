@@ -1,8 +1,10 @@
 import { Request, Response } from 'express'
 
+import env from '@common/config/env'
 import { BadRequestError } from '@common/errors'
 
 import HostService from '@modules/hosts/host.service'
+import ProjectRepository from '@modules/projects/project.repository'
 import TicketService from '@modules/terminal/ticket.service'
 
 import { CreateLogTicketBody } from './dto'
@@ -16,14 +18,20 @@ class LogController {
       throw new BadRequestError('HOST_KEY_UNVERIFIED: Run a connection test and trust the host key first')
     }
 
-    const validatedTarget = body.source === 'file' ? validateLogFilePath(body.target) : validateLogUnit(body.target)
+    const hostProjects = await ProjectRepository.findByHostIdAndUserId(host.id, req.user!.id)
+    const projectDirs = hostProjects.map((p) => p.deployPath)
+    const allowedDirs = [...env.LOG_ALLOWED_DIRS, ...projectDirs]
+
+    const validatedTarget =
+      body.source === 'file' ? validateLogFilePath(body.target, allowedDirs) : validateLogUnit(body.target)
 
     const ticket = TicketService.issueLogTicket({
       userId: req.user!.id,
       hostId: host.id,
       source: body.source,
       target: validatedTarget,
-      lines: body.lines
+      lines: body.lines,
+      extraAllowedDirs: projectDirs
     })
 
     return res.created({ ticket }, { message: 'Log stream ticket issued successfully' })

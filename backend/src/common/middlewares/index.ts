@@ -6,6 +6,7 @@ export {
   authRateLimiterMiddleware,
   sshTestRateLimiterMiddleware,
   terminalTicketRateLimiterMiddleware,
-  notificationTestRateLimiterMiddleware
+  notificationTestRateLimiterMiddleware,
+  webhookRateLimiterMiddleware
 } from '@common/middlewares/rate-limit.middleware'
 export { validateBody, validateParam, validateQuery } from '@common/middlewares/validate.middleware'

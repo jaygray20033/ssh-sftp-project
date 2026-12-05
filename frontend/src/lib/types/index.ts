@@ -503,3 +503,148 @@ export interface CreateHttpMonitorRequest {
 }
 
 export type UpdateHttpMonitorRequest = Partial<CreateHttpMonitorRequest>
+
+// ─── Projects & Deployments (D01–D10) ────────────────────────────────────────
+
+export type ProjectPreset = 'node-pm2' | 'docker-compose' | 'static-nginx' | 'nextjs' | 'php-laravel'
+export type DeploymentStatus = 'queued' | 'running' | 'success' | 'failed' | 'cancelled' | 'rolled_back'
+export type DeploymentTrigger = 'manual' | 'webhook'
+export type DeploymentStepStatus = 'pending' | 'running' | 'success' | 'failed' | 'skipped' | 'cancelled'
+
+export interface PresetDefinition {
+  id: ProjectPreset
+  name: string
+  description: string
+  defaultBranch: string
+  installCommand: string
+  buildCommand: string
+  startCommand: string
+  steps: string[]
+}
+
+export interface DeploymentStep {
+  id?: string
+  name: string
+  status: DeploymentStepStatus
+  exitCode: number | null
+  durationMs: number | null
+  order: number
+}
+
+export interface Deployment {
+  id: string
+  projectId: string
+  status: DeploymentStatus
+  commitSha: string | null
+  releaseName: string | null
+  isRollback: boolean
+  triggeredBy: DeploymentTrigger
+  startedAt: string
+  finishedAt: string | null
+  durationMs: number | null
+  logExcerpt?: string | null
+  steps?: DeploymentStep[]
+}
+
+export interface PaginatedDeployments {
+  entries: Deployment[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+export interface Project {
+  id: string
+  name: string
+  hostId: string
+  repoUrl: string
+  branch: string
+  deployPath: string
+  preset: ProjectPreset
+  installCommand: string
+  buildCommand: string
+  startCommand: string
+  healthCheckUrl: string | null
+  healthCheckRetries: number
+  autoRollback: boolean
+  keepReleases: number
+  hasEnv: boolean
+  envKeys: string[]
+  hasWebhookSecret: boolean
+  deployKeyPublic: string | null
+  currentRelease: string | null
+  latestDeployment: {
+    id: string
+    status: DeploymentStatus
+    commitSha: string | null
+    releaseName: string | null
+    isRollback: boolean
+    triggeredBy: DeploymentTrigger
+    startedAt: string
+    finishedAt: string | null
+  } | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaginatedProjects {
+  entries: Project[]
+  limit: number
+  offset: number
+  total_count?: number
+}
+
+export interface CreateProjectRequest {
+  name: string
+  hostId: string
+  repoUrl: string
+  branch?: string
+  deployPath: string
+  preset: ProjectPreset
+  installCommand?: string
+  buildCommand?: string
+  startCommand?: string
+  healthCheckUrl?: string | null
+  healthCheckRetries?: number
+  autoRollback?: boolean
+  keepReleases?: number
+  webhookSecret?: string
+  env?: Record<string, string>
+}
+
+export interface UpdateProjectRequest {
+  name?: string
+  hostId?: string
+  repoUrl?: string
+  branch?: string
+  deployPath?: string
+  preset?: ProjectPreset
+  installCommand?: string
+  buildCommand?: string
+  startCommand?: string
+  healthCheckUrl?: string | null
+  healthCheckRetries?: number
+  autoRollback?: boolean
+  keepReleases?: number
+  webhookSecret?: string | null
+  env?: Record<string, string | null>
+}
+
+export type CheckRepoAccessResult =
+  { ok: true; branchFound: boolean; commitSha: string | null } | { ok: false; code: string; message: string }
+
+export type DeployWsFrame =
+  | {
+      type: 'step'
+      step: {
+        name: string
+        status: DeploymentStepStatus
+        order: number
+        exitCode: number | null
+        durationMs: number | null
+      }
+    }
+  | { type: 'log'; step: string; data: string; timestamp: string }
+  | { type: 'replay'; frames: DeployWsFrame[]; logExcerpt?: string }
+  | { type: 'done'; status: DeploymentStatus }
+  | { type: 'error'; code: string; message: string }

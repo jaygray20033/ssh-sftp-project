@@ -14,6 +14,7 @@ declare global {
       }
       refreshUserId?: string
       profileGoogle?: GoogleProfile
+      rawBody?: Buffer
     }
     interface Response {
       ok<T>(data: T, payload?: SuccessPayload): ExpressResponse

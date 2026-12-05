@@ -15,10 +15,17 @@ export type LogStreamTicket = {
   source: 'file' | 'journal'
   target: string
   lines: number
+  extraAllowedDirs?: string[]
+}
+
+export type DeployLogTicket = {
+  userId: string
+  deploymentId: string
 }
 
 const tickets = new NodeCache({ stdTTL: TERMINAL_TICKET_TTL_SECONDS, checkperiod: 5, useClones: false })
 const logTickets = new NodeCache({ stdTTL: TERMINAL_TICKET_TTL_SECONDS, checkperiod: 5, useClones: false })
+const deployLogTickets = new NodeCache({ stdTTL: TERMINAL_TICKET_TTL_SECONDS, checkperiod: 5, useClones: false })
 
 class TicketService {
   static issue(userId: string, hostId: string): string {
@@ -45,6 +52,19 @@ class TicketService {
     const payload = logTickets.get<LogStreamTicket>(ticket)
     if (!payload) return undefined
     logTickets.del(ticket)
+    return payload
+  }
+
+  static issueDeployLogTicket(userId: string, deploymentId: string): string {
+    const ticket = crypto.randomBytes(TERMINAL_TICKET_BYTES).toString('hex')
+    deployLogTickets.set(ticket, { userId, deploymentId } satisfies DeployLogTicket)
+    return ticket
+  }
+
+  static consumeDeployLogTicket(ticket: string): DeployLogTicket | undefined {
+    const payload = deployLogTickets.get<DeployLogTicket>(ticket)
+    if (!payload) return undefined
+    deployLogTickets.del(ticket)
     return payload
   }
 }

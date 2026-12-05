@@ -4,7 +4,11 @@ import env from '@common/config/env'
 import logger from '@common/config/logger'
 
 import AlertEvaluatorService from '@modules/alerts/alert.evaluator'
+import { attachDeployLogGateway, closeDeployLogGateway } from '@modules/deployments/deploy-log.gateway'
+import DeployRecoveryService from '@modules/deployments/deploy.recovery'
+import DeployRunner from '@modules/deployments/deploy.runner'
 import HostHealthService from '@modules/hosts/host-health.service'
+import HostService from '@modules/hosts/host.service'
 import HttpMonitorChecker from '@modules/http-monitors/http-monitor.checker'
 import { attachLogStreamGateway, closeLogStreamGateway } from '@modules/log-stream/log-stream.gateway'
 import MetricsCollectorService from '@modules/metrics/metrics.collector'
@@ -28,6 +32,9 @@ const bootstrap = async () => {
     logger.info(`Migrations applied: ${migrations.length}`)
   }
 
+  await DeployRecoveryService.recoverIncompleteDeployments()
+  HostService.onHostDeleted((hostId) => DeployRunner.cancelForHost(hostId))
+
   PluginService.load()
   PluginService.registerRoutes(PluginRoute)
   AlertEvaluatorService.onTransition(async (event) => {
@@ -40,6 +47,7 @@ const bootstrap = async () => {
 
   attachTerminalGateway(server)
   attachLogStreamGateway(server)
+  attachDeployLogGateway(server)
   const stopSessionLogRetentionJob = startSessionLogRetentionJob()
   const stopHostHealthJob = HostHealthService.startJob()
   const stopMetricsJob = MetricsCollectorService.startJob()
@@ -56,6 +64,7 @@ const bootstrap = async () => {
     stopHttpMonitorsJob()
     await closeTerminalGateway()
     await closeLogStreamGateway()
+    await closeDeployLogGateway()
     SftpService.closeAll()
 
     server.close(async () => {

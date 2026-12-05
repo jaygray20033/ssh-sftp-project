@@ -1,6 +1,7 @@
 export * from './alert.constant'
 export * from './auth.constant'
 export * from './config.constant'
+export * from './deploy.constant'
 export * from './host.constant'
 export * from './notification.constant'
 export * from './session.constant'

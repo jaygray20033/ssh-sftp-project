@@ -163,70 +163,70 @@ Nếu thời gian gấp: **Pha 1 + C01–C05** là lựa chọn ít rủi ro nh�
 ## D — Deploy code web
 
 ### D01 (P0) Entity `Project`, `Deployment`, `DeploymentStep`
-- [ ] `Project` (bảng `projects`): `name`, `hostId` (FK), `repoUrl`, `branch`, `deployPath`, `preset` enum, `buildCommand`, `startCommand`, `healthCheckUrl` nullable, `keepReleases` int mặc định 5, `webhookSecret` (mã hoá), `encryptedEnv` text (JSON env var, mã hoá), `userId`.
-- [ ] `Deployment`: `projectId`, `status` `queued|running|success|failed|cancelled|rolled_back`, `commitSha`, `triggeredBy` `manual|webhook`, `startedAt`, `finishedAt`, `logExcerpt` (giới hạn kích thước).
-- [ ] `DeploymentStep`: `deploymentId`, `name`, `status`, `exitCode`, `durationMs`, `order`.
-- [ ] Unique `(userId, name)`; index `(projectId, startedAt DESC)`; migration + revert.
+- [x] `Project` (bảng `projects`): `name`, `hostId` (FK), `repoUrl`, `branch`, `deployPath`, `preset` enum, `buildCommand`, `startCommand`, `healthCheckUrl` nullable, `keepReleases` int mặc định 5, `webhookSecret` (mã hoá), `encryptedEnv` text (JSON env var, mã hoá), `userId`.
+- [x] `Deployment`: `projectId`, `status` `queued|running|success|failed|cancelled|rolled_back`, `commitSha`, `triggeredBy` `manual|webhook`, `startedAt`, `finishedAt`, `logExcerpt` (giới hạn kích thước).
+- [x] `DeploymentStep`: `deploymentId`, `name`, `status`, `exitCode`, `durationMs`, `order`.
+- [x] Unique `(userId, name)`; index `(projectId, startedAt DESC)`; migration + revert.
 - **Nghiệm thu:** migration chạy/hoàn tác sạch; xoá host thì xử lý project đúng (ràng buộc rõ ràng, có test).
 
 ### D02 (P0) CRUD Project + validate nghiêm ngặt
-- [ ] `/projects` CRUD theo mẫu `hosts`; response không có `encryptedEnv`, `webhookSecret` (chỉ `hasEnv`, `envKeys`).
-- [ ] Validate: `deployPath` tuyệt đối, không chứa `..`, ký tự an toàn; `repoUrl` chỉ `https://` hoặc `git@`; `branch` theo regex ref hợp lệ; command tối đa độ dài, cấm xuống dòng.
-- [ ] Env var: tên theo `^[A-Z_][A-Z0-9_]*$`, giá trị mã hoá; sửa không gửi giá trị thì giữ bản cũ.
-- [ ] Test: IDOR (user B truy cập project của A → 404), payload injection bị từ chối.
+- [x] `/projects` CRUD theo mẫu `hosts`; response không có `encryptedEnv`, `webhookSecret` (chỉ `hasEnv`, `envKeys`).
+- [x] Validate: `deployPath` tuyệt đối, không chứa `..`, ký tự an toàn; `repoUrl` chỉ `https://` hoặc `git@`; `branch` theo regex ref hợp lệ; command tối đa độ dài, cấm xuống dòng.
+- [x] Env var: tên theo `^[A-Z_][A-Z0-9_]*$`, giá trị mã hoá; sửa không gửi giá trị thì giữ bản cũ.
+- [x] Test: IDOR (user B truy cập project của A → 404), payload injection bị từ chối.
 - **Nghiệm thu:** thao tác qua Swagger; DB thấy `encrypted_env` bắt đầu bằng `v1:`.
 
 ### D03 (P0) Bộ chạy pipeline deploy
-- [ ] `modules/deployments/deploy.runner.ts`: chạy tuần tự các bước qua `SshService.exec` (clone/fetch → install → build → release → restart → health check); mỗi bước có timeout riêng và ghi `DeploymentStep`.
-- [ ] Khoá: mỗi project chỉ **một** deploy chạy cùng lúc (request thứ hai nhận 409 hoặc xếp hàng).
-- [ ] Env var truyền qua kênh an toàn (không in ra command line, không lọt vào `ps`); log đi qua `mask-secrets`.
-- [ ] Huỷ deploy (`POST /deployments/:id/cancel`) dừng lệnh đang chạy, trạng thái `cancelled`.
-- [ ] Khi API khởi động lại, deploy `running` bị bỏ dở được đánh dấu `failed` (có job dọn).
-- [ ] Test (mock SshService): thứ tự bước, lỗi giữa chừng dừng đúng, khoá chồng chéo, mask secret.
+- [x] `modules/deployments/deploy.runner.ts`: chạy tuần tự các bước qua `SshService.exec` (clone/fetch → install → build → release → restart → health check); mỗi bước có timeout riêng và ghi `DeploymentStep`.
+- [x] Khoá: mỗi project chỉ **một** deploy chạy cùng lúc (request thứ hai nhận 409 hoặc xếp hàng).
+- [x] Env var truyền qua kênh an toàn (không in ra command line, không lọt vào `ps`); log đi qua `mask-secrets`.
+- [x] Huỷ deploy (`POST /deployments/:id/cancel`) dừng lệnh đang chạy, trạng thái `cancelled`.
+- [x] Khi API khởi động lại, deploy `running` bị bỏ dở được đánh dấu `failed` (có job dọn).
+- [x] Test (mock SshService): thứ tự bước, lỗi giữa chừng dừng đúng, khoá chồng chéo, mask secret.
 - **Nghiệm thu:** deploy một app mẫu lên SSH server thử thành công; bước lỗi dừng pipeline và báo đúng bước.
 
 ### D04 (P0) Stream log deploy thời gian thực
-- [ ] WS `deployments/:id/logs` dùng ticket một lần như terminal; chỉ chủ project được nghe.
-- [ ] Gửi dòng log theo từng bước; client vào muộn nhận lại phần đã chạy (replay từ bộ đệm).
-- [ ] Lưu `logExcerpt` giới hạn (ví dụ 200 KB), cắt đầu giữ đuôi; ghi rõ khi bị cắt.
+- [x] WS `deployments/:id/logs` dùng ticket một lần như terminal; chỉ chủ project được nghe.
+- [x] Gửi dòng log theo từng bước; client vào muộn nhận lại phần đã chạy (replay từ bộ đệm).
+- [x] Lưu `logExcerpt` giới hạn (ví dụ 200 KB), cắt đầu giữ đuôi; ghi rõ khi bị cắt.
 - **Nghiệm thu:** thấy log chảy trực tiếp; F5 giữa chừng vẫn xem lại được.
 
 ### D05 (P1) Preset theo loại project
-- [ ] Preset: `node-pm2`, `docker-compose`, `static-nginx`, `nextjs`, `php-laravel` — mỗi preset là dữ liệu (các bước + lệnh mặc định), có thể chỉnh sau khi chọn.
-- [ ] `GET /projects/presets` trả danh sách và mô tả; test snapshot lệnh sinh ra.
+- [x] Preset: `node-pm2`, `docker-compose`, `static-nginx`, `nextjs`, `php-laravel` — mỗi preset là dữ liệu (các bước + lệnh mặc định), có thể chỉnh sau khi chọn.
+- [x] `GET /projects/presets` trả danh sách và mô tả; test snapshot lệnh sinh ra.
 - **Nghiệm thu:** chọn preset là có sẵn lệnh hợp lý; chỉnh tay vẫn được.
 
 ### D06 (P1) Release + rollback
-- [ ] Cấu trúc `deployPath/releases/<timestamp>` + symlink `current`; giữ `keepReleases` bản mới nhất, xoá bản cũ.
-- [ ] `POST /projects/:id/rollback` đổi symlink về release trước đó rồi restart.
-- [ ] Thư mục dùng chung (`shared/`: `.env`, `uploads`) link vào mỗi release.
-- [ ] Test (mock): dọn đúng số release, rollback đúng bản.
+- [x] Cấu trúc `deployPath/releases/<timestamp>` + symlink `current`; giữ `keepReleases` bản mới nhất, xoá bản cũ.
+- [x] `POST /projects/:id/rollback` đổi symlink về release trước đó rồi restart.
+- [x] Thư mục dùng chung (`shared/`: `.env`, `uploads`) link vào mỗi release.
+- [x] Test (mock): dọn đúng số release, rollback đúng bản.
 - **Nghiệm thu:** deploy 3 lần rồi rollback về bản 2 chạy đúng.
 
 ### D07 (P1) Health check sau deploy + tự rollback
-- [ ] Sau restart, gọi `healthCheckUrl` (qua SSRF guard hoặc `curl` từ chính host đích) tối đa N lần; không đạt thì đánh dấu thất bại.
-- [ ] Tuỳ chọn `autoRollback`: thất bại thì tự về release trước, trạng thái `rolled_back`.
+- [x] Sau restart, gọi `healthCheckUrl` (qua SSRF guard hoặc `curl` từ chính host đích) tối đa N lần; không đạt thì đánh dấu thất bại.
+- [x] Tuỳ chọn `autoRollback`: thất bại thì tự về release trước, trạng thái `rolled_back`.
 - **Nghiệm thu:** deploy bản cố tình lỗi → tự rollback, app cũ vẫn chạy.
 
 ### D08 (P0) Deploy key
-- [ ] `POST /projects/:id/deploy-key`: chạy `ssh-keygen -t ed25519` **trên host đích**, trả về **chỉ public key** để dán vào GitHub (Deploy keys, read-only).
-- [ ] Private key không bao giờ rời host; không lưu trong DB.
-- [ ] Nút "Kiểm tra truy cập repo" (`git ls-remote`) hiển thị kết quả đã phân loại lỗi.
+- [x] `POST /projects/:id/deploy-key`: chạy `ssh-keygen -t ed25519` **trên host đích**, trả về **chỉ public key** để dán vào GitHub (Deploy keys, read-only).
+- [x] Private key không bao giờ rời host; không lưu trong DB.
+- [x] Nút "Kiểm tra truy cập repo" (`git ls-remote`) hiển thị kết quả đã phân loại lỗi.
 - **Nghiệm thu:** repo private clone được bằng deploy key; DB và API không chứa private key.
 
 ### D09 (P1) Webhook tự động deploy (GitHub push)
-- [ ] `POST /webhooks/github/:projectId` (không cần JWT): xác thực `X-Hub-Signature-256` bằng HMAC-SHA256 với `webhookSecret`, so sánh `timingSafeEqual`.
-- [ ] Chỉ deploy khi push đúng `branch` của project; bỏ qua event khác; chống replay bằng `X-GitHub-Delivery` đã thấy.
-- [ ] Rate limit riêng; luôn trả mã trung tính khi chữ ký sai (không lộ project tồn tại hay không).
-- [ ] Test: chữ ký sai/thiếu → 401; replay → bỏ qua; sai branch → bỏ qua; đúng → tạo deployment `triggeredBy=webhook`.
+- [x] `POST /webhooks/github/:projectId` (không cần JWT): xác thực `X-Hub-Signature-256` bằng HMAC-SHA256 với `webhookSecret`, so sánh `timingSafeEqual`.
+- [x] Chỉ deploy khi push đúng `branch` của project; bỏ qua event khác; chống replay bằng `X-GitHub-Delivery` đã thấy.
+- [x] Rate limit riêng; luôn trả mã trung tính khi chữ ký sai (không lộ project tồn tại hay không).
+- [x] Test: chữ ký sai/thiếu → 401; replay → bỏ qua; sai branch → bỏ qua; đúng → tạo deployment `triggeredBy=webhook`.
 - **Nghiệm thu:** push lên GitHub thật kích hoạt deploy.
 
 ### D10 (P0) Giao diện Deploy
-- [ ] Trang `Projects`: danh sách, trạng thái deploy gần nhất, nút Deploy / Rollback.
-- [ ] Form tạo/sửa project (chọn host, preset, env var dạng bảng key-value, che giá trị đã lưu).
-- [ ] Màn hình deploy: các bước, thanh tiến trình, log trực tiếp (xterm hoặc khung log), nút Huỷ.
-- [ ] Lịch sử deploy: ai, commit nào, trạng thái, thời lượng; xem lại log cũ.
-- [ ] Thêm mục "Projects" vào `AppLayout`.
+- [x] Trang `Projects`: danh sách, trạng thái deploy gần nhất, nút Deploy / Rollback.
+- [x] Form tạo/sửa project (chọn host, preset, env var dạng bảng key-value, che giá trị đã lưu).
+- [x] Màn hình deploy: các bước, thanh tiến trình, log trực tiếp (xterm hoặc khung log), nút Huỷ.
+- [x] Lịch sử deploy: ai, commit nào, trạng thái, thời lượng; xem lại log cũ.
+- [x] Thêm mục "Projects" vào `AppLayout`.
 - **Nghiệm thu:** từ tạo project đến deploy và rollback thực hiện hoàn toàn trên UI.
 
 ---

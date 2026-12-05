@@ -4,7 +4,7 @@ import net from 'node:net'
 
 import { BadRequestError } from '@common/errors'
 
-import { assertHostAllowed, resolveAllowedHostIp } from './network-guard'
+import { assertHostAllowed, resolveAllowedHostAddresses } from './network-guard'
 
 import type { TLSSocket } from 'node:tls'
 
@@ -14,6 +14,7 @@ export interface SafeHttpRequestOptions {
   headers?: Record<string, string>
   body?: string
   timeoutMs?: number
+  maxRedirects?: number
 }
 
 export interface SafeHttpResponse {
@@ -24,6 +25,7 @@ export interface SafeHttpResponse {
 }
 
 const MAX_RESPONSE_BYTES = 16 * 1024
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
 export const parseSafeHttpUrl = (rawUrl: string): URL => {
   let parsed: URL
@@ -50,23 +52,22 @@ export const assertSafeHttpUrl = async (rawUrl: string): Promise<URL> => {
   return parsed
 }
 
-/**
- * Performs an HTTP(S) request after resolving the target hostname through the SSRF guard
- * and pinning the TCP connection to that resolved IP (prevents DNS rebinding).
- * Redirects are NOT followed automatically so a public host cannot 302 to 169.254.169.254.
- */
-export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<SafeHttpResponse> => {
-  const { url, method = 'GET', headers = {}, body, timeoutMs = 5_000 } = options
+const executeSingleHop = async (options: {
+  url: string
+  method: 'GET' | 'POST'
+  headers: Record<string, string>
+  body?: string
+  timeoutMs: number
+}): Promise<SafeHttpResponse & { location: string | null }> => {
+  const { url, method, headers, body, timeoutMs } = options
   const parsed = parseSafeHttpUrl(url)
-  const resolvedIp = await resolveAllowedHostIp(parsed.hostname)
-  const family = net.isIP(resolvedIp) === 6 ? 6 : 4
+  const allowedAddresses = await resolveAllowedHostAddresses(parsed.hostname)
   const isHttps = parsed.protocol === 'https:'
-
   const startedAt = Date.now()
 
-  return new Promise<SafeHttpResponse>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     let settled = false
-    const done = (err: Error | null, result?: SafeHttpResponse) => {
+    const done = (err: Error | null, result?: SafeHttpResponse & { location: string | null }) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -76,6 +77,7 @@ export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<
 
     const requestHeaders: Record<string, string> = {
       'user-agent': 'ShellDeck-Monitor/1.0',
+      accept: '*/*',
       ...headers
     }
     if (body !== undefined && requestHeaders['content-length'] === undefined) {
@@ -90,8 +92,14 @@ export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<
       method,
       headers: requestHeaders,
       ...(isHttps && net.isIP(parsed.hostname) === 0 ? { servername: parsed.hostname } : {}),
-      lookup: (_hostname, _lookupOpts, callback) => {
-        callback(null, resolvedIp, family)
+      // Node 20+/22 passes `{ all: true }` when happy-eyeballs (`autoSelectFamily`) is active,
+      // expecting an array of `{ address, family }` objects rather than a bare IP string.
+      lookup: (_hostname, lookupOpts, callback) => {
+        if (typeof lookupOpts === 'object' && lookupOpts !== null && lookupOpts.all) {
+          callback(null, allowedAddresses)
+          return
+        }
+        callback(null, allowedAddresses[0].address, allowedAddresses[0].family)
       }
     }
 
@@ -108,6 +116,9 @@ export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<
           }
         }
       }
+
+      const rawLocation = res.headers.location
+      const location = typeof rawLocation === 'string' && rawLocation.trim() ? rawLocation.trim() : null
 
       let collected = ''
       let bytes = 0
@@ -128,7 +139,8 @@ export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<
           statusCode: res.statusCode ?? 0,
           responseMs: Date.now() - startedAt,
           sslExpiresAt,
-          body: collected
+          body: collected,
+          location
         })
       }
 
@@ -149,4 +161,53 @@ export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<
     }
     req.end()
   })
+}
+
+/**
+ * Performs an HTTP(S) request after resolving each hop through the SSRF guard
+ * and pinning the TCP connection to the resolved IP (prevents DNS rebinding).
+ * For `GET` requests, follows up to `maxRedirects` (default 5) while re-validating every hop.
+ */
+export const safeHttpRequest = async (options: SafeHttpRequestOptions): Promise<SafeHttpResponse> => {
+  const {
+    url,
+    method = 'GET',
+    headers = {},
+    body,
+    timeoutMs = 5_000,
+    maxRedirects = method === 'GET' ? 5 : 0
+  } = options
+
+  const overallStart = Date.now()
+  let currentUrl = url
+  let lastSslExpiresAt: Date | null = null
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const hopResult = await executeSingleHop({
+      url: currentUrl,
+      method,
+      headers,
+      body,
+      timeoutMs
+    })
+
+    if (hopResult.sslExpiresAt) {
+      lastSslExpiresAt = hopResult.sslExpiresAt
+    }
+
+    if (REDIRECT_STATUSES.has(hopResult.statusCode) && hopResult.location && hop < maxRedirects) {
+      const nextUrl = new URL(hopResult.location, currentUrl).toString()
+      currentUrl = nextUrl
+      continue
+    }
+
+    return {
+      statusCode: hopResult.statusCode,
+      responseMs: Date.now() - overallStart,
+      sslExpiresAt: hopResult.sslExpiresAt ?? lastSslExpiresAt,
+      body: hopResult.body
+    }
+  }
+
+  throw new Error('Too many HTTP redirects')
 }

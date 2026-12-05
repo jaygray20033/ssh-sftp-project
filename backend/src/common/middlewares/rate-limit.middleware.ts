@@ -1,6 +1,7 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 
 import {
+  DEPLOY_WEBHOOK_RATE_LIMIT_PER_MIN,
   NOTIFICATION_TEST_RATE_LIMIT_PER_MIN,
   RATE_LIMIT_MAX_REQUESTS_AUTH,
   RATE_LIMIT_MAX_REQUESTS_DEV,
@@ -53,4 +54,13 @@ export const notificationTestRateLimiterMiddleware = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip ?? ''),
   message: { error: 'Too many test notifications, please try again later.' }
+})
+
+export const webhookRateLimiterMiddleware = rateLimit({
+  windowMs: 60 * 1000,
+  limit: DEPLOY_WEBHOOK_RATE_LIMIT_PER_MIN,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}:${String(req.params.projectId ?? '')}`,
+  message: { error: 'Too many webhook deliveries, please try again later.' }
 })

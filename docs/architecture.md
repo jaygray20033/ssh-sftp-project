@@ -17,7 +17,7 @@
 - Chỉ `web` mở cổng ra ngoài; `api` và `db` nằm trong mạng nội bộ của compose.
 - Backend được tổ chức theo module (`route → controller → service → repository`), xem `backend/src/modules/`
   (hiện có: `auth`, `user`, `hosts`, `health`, `sessions` (nhật ký + ghi phiên), `snippets`, `sftp`,
-  `terminal`, `plugins`, `metrics` (collector + API M03), `alerts` (luật + sự kiện M05), `notifications` (kênh Telegram/Webhook/Email M06), `system` (xem process/service/container M08), `log-stream` (live log WS M09), `http-monitors` (website & SSL M10), `prometheus` (Prometheus `/metrics` M11)).
+  `terminal`, `plugins`, `metrics` (collector + API M03), `alerts` (luật + sự kiện M05), `notifications` (kênh Telegram/Webhook/Email M06), `system` (xem process/service/container M08), `log-stream` (live log WS M09), `http-monitors` (website & SSL M10), `prometheus` (Prometheus `/metrics` M11), `projects` + `deployments` + `webhooks` (triển khai web D01–D09)).
 - Frontend theo trang (`index.tsx`, `store.ts` cho state UI, `hooks.ts` cho TanStack Query).
 
 ## Luồng terminal (task B05–B06, F04)
@@ -56,6 +56,27 @@
 - Dữ liệu quá hạn (`METRICS_RETENTION_DAYS`, mặc định 14) bị xoá bởi job chạy mỗi giờ
   (`metrics.job.ts`, cùng mẫu với job xoá nhật ký phiên).
 - Môi trường: `METRICS_ENABLED` (true), `METRICS_INTERVAL_SEC` (60, tối thiểu 15), `METRICS_RETENTION_DAYS` (14).
+
+## Luồng deploy (task D01–D10)
+
+```text
+ UI (POST /projects/:id/deploy) hoặc GitHub Push (POST /webhooks/github/:projectId, HMAC X-Hub-Signature-256)
+        │  khoá theo projectId (deploy đồng thời thứ 2 → 409)
+        ▼
+ DeployRunner ──▶ SshService.connect (SSRF guard + xác minh host key)
+        │
+        ├── 1. clone: git clone/fetch vào <deployPath>/repo → xuất sạch sang releases/<timestamp>
+        ├── 2. shared: ghi shared/.env qua SSH stdin (umask 077, không lộ vào ps), symlink .env + uploads
+        ├── 3. install & 4. build: thực thi trong releases/<timestamp> (log đi qua maskSecrets)
+        ├── 5. release: đổi nguyên tử symlink current → releases/<timestamp>
+        ├── 6. restart: chạy startCommand trong current/
+        └── 7. health_check: gọi healthCheckUrl qua SSRF guard (tối đa N lần);
+               lỗi + autoRollback=true → tự chuyển current về release trước (status = rolled_back);
+               đạt → xoá release cũ vượt quá keepReleases (status = success)
+        ▼
+ DeployLogHub phát trực tiếp các bước & log (WS /api/v1/deployments/:id/logs?ticket=..., có replay bộ đệm)
+ và lưu logExcerpt ≤ 200 KB (cắt đầu giữ đuôi) vào bảng deployments.
+```
 
 ## English summary
 

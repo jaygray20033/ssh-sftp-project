@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Server,
+  Rocket,
   SquareTerminal,
   FolderOpen,
   Globe,
@@ -17,6 +18,7 @@ import { useAuthStore } from '@stores/authStore'
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/hosts', label: 'Hosts', icon: Server },
+  { to: '/projects', label: 'Projects', icon: Rocket },
   { to: '/terminal', label: 'Terminal', icon: SquareTerminal },
   { to: '/files', label: 'Files', icon: FolderOpen },
   { to: '/websites', label: 'Website', icon: Globe },

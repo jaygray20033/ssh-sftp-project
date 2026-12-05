@@ -40,7 +40,7 @@ export type {
   SftpEntry
 } from './types'
 
-export { terminalSocketUrl, logStreamSocketUrl } from './terminal-url'
+export { terminalSocketUrl, logStreamSocketUrl, deployLogSocketUrl } from './terminal-url'
 
 export { authService } from './services/auth.service'
 export { usersService } from './services/users.service'
@@ -54,3 +54,4 @@ export { notificationsService } from './services/notifications.service'
 export { systemService } from './services/system.service'
 export { logsService } from './services/logs.service'
 export { httpMonitorsService } from './services/http-monitors.service'
+export { projectsService } from './services/projects.service'

@@ -18,6 +18,8 @@ import CallbackPage from './pages/auth/callback'
 import DashboardPage from './pages/dashboard'
 import HostsPage from './pages/hosts'
 import HostDetailPage from './pages/hosts/detail'
+import ProjectsPage from './pages/projects'
+import ProjectDetailPage from './pages/projects/detail'
 import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
 import ReplayPage from './pages/replay'
@@ -100,6 +102,26 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <HostDetailPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/projects'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <ProjectsPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/projects/:projectId'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <ProjectDetailPage />
               </AppLayout>
             </ProtectedRoute>
           }

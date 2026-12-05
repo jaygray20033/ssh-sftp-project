@@ -13,6 +13,12 @@ import HostRepository from './host.repository'
 import SshService, { TestHostResult } from './ssh.service'
 
 class HostService {
+  private static readonly deleteListeners: Array<(hostId: string) => void> = []
+
+  static onHostDeleted(listener: (hostId: string) => void): void {
+    this.deleteListeners.push(listener)
+  }
+
   static async getHosts(userId: string, query: ListHostsQuery): Promise<Paginated<HostResponse>> {
     const [hosts, total_count] = await HostRepository.findAllByUserId(userId, query)
     return { entries: hosts.map(toHostResponse), limit: query.limit, offset: query.offset, total_count }
@@ -74,6 +80,9 @@ class HostService {
 
   static async deleteHost(id: string, userId: string) {
     await this.getOwnedHost(id, userId)
+    for (const listener of this.deleteListeners) {
+      listener(id)
+    }
     await HostRepository.delete(id, userId)
     // Drop the stale health entry (B09).
     HostHealthService.clear(id)
