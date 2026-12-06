@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Server,
   Rocket,
+  Zap,
   Wand2,
   SquareTerminal,
   FolderOpen,
@@ -19,6 +20,7 @@ import { useAuthStore } from '@stores/authStore'
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/hosts', label: 'Hosts', icon: Server },
+  { to: '/workflows', label: 'Tự động hoá', icon: Zap },
   { to: '/projects', label: 'Projects', icon: Rocket },
   { to: '/generator', label: 'Tự sinh CI/CD', icon: Wand2 },
   { to: '/terminal', label: 'Terminal', icon: SquareTerminal },

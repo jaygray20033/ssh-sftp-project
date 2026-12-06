@@ -916,3 +916,107 @@ export interface ProvisionRunResponse {
   preflight: ProvisionPreflightReport
   steps: ProvisionStepResult[]
 }
+
+// ─── End-to-End Workflow Automation ──────────────────────────────────────────
+
+export type WorkflowSourceType = 'git' | 'upload'
+export type WorkflowRunStatus = 'idle' | 'running' | 'success' | 'failed'
+export type WorkflowStageStatus = 'pending' | 'running' | 'success' | 'skipped' | 'failed'
+
+export interface WorkflowStageSnapshot {
+  key: string
+  title: string
+  status: WorkflowStageStatus
+  durationMs: number | null
+  summary: string | null
+  error?: string | null
+}
+
+export interface WorkflowView {
+  id: string
+  name: string
+  hostId: string
+  projectId: string | null
+  httpMonitorId: string | null
+  sourceType: WorkflowSourceType
+  repoUrl: string | null
+  branch: string
+  deployPath: string
+  frontendDeployPath: string | null
+  domain: string | null
+  appPort: number | null
+  hasEnv: boolean
+  envKeys: string[]
+  enableProvision: boolean
+  enableStackDetection: boolean
+  enableCicdGenerator: boolean
+  openGithubPr: boolean
+  enableDeploy: boolean
+  enableNginxProxy: boolean
+  enableSslCertbot: boolean
+  certbotEmail: string | null
+  enableMonitoring: boolean
+  notifyOnFinish: boolean
+  hasUploadedArchive: boolean
+  lastRunStatus: WorkflowRunStatus
+  lastRunAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WorkflowRunView {
+  id: string
+  workflowId: string
+  deploymentId: string | null
+  status: 'running' | 'success' | 'failed'
+  triggeredBy: 'manual' | 'upload' | 'rerun'
+  detectedStack: DetectedStack | null
+  generatedCicd: GeneratorPreviewResult | null
+  prUrl: string | null
+  steps: WorkflowStageSnapshot[]
+  startedAt: string
+  finishedAt: string | null
+}
+
+export interface CreateWorkflowRequest {
+  name: string
+  hostId: string
+  sourceType: WorkflowSourceType
+  repoUrl?: string | null
+  branch?: string
+  deployPath: string
+  frontendDeployPath?: string | null
+  domain?: string | null
+  appPort?: number | null
+  env?: Record<string, string>
+  enableProvision?: boolean
+  enableStackDetection?: boolean
+  enableCicdGenerator?: boolean
+  openGithubPr?: boolean
+  enableDeploy?: boolean
+  enableNginxProxy?: boolean
+  enableSslCertbot?: boolean
+  certbotEmail?: string | null
+  enableMonitoring?: boolean
+  notifyOnFinish?: boolean
+  autoRunNow?: boolean
+}
+
+export interface HostBaseDirCandidate {
+  path: string
+  role: 'backend' | 'frontend' | 'mixed'
+  projectCount: number
+  sampleProjects: string[]
+  mountPoint: string
+  freeGb: number | null
+}
+
+export interface HostLayoutInspection {
+  hostId: string
+  recommendedBackendBase: string
+  recommendedFrontendBase: string
+  isSplitFeBeConvention: boolean
+  candidates: HostBaseDirCandidate[]
+  existingProjectPaths: string[]
+  detectedSummary: string
+}

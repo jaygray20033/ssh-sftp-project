@@ -6,33 +6,13 @@ import { CryptoService } from '@common/services'
 
 import HostRepository from '@modules/hosts/host.repository'
 import ProjectRepository from '@modules/projects/project.repository'
-import SftpService from '@modules/sftp/sftp.service'
 import GitHubWebhookService, { signGitHubPayload } from '@modules/webhooks/github-webhook.service'
 
+import { collectRemoteStackManifests } from './remote-manifest-scanner'
 import { detectStack, type DetectedStack } from './stack-detector'
 import { renderGeneratorPreview, type GeneratorPreviewResult } from './template.engine'
 
 import type { DetectStackBody, PreviewGeneratorBody } from './dto'
-import type { Readable } from 'node:stream'
-
-// Safe, non-secret manifest filenames eligible to be read via SFTP during stack detection (C03).
-const SFTP_READABLE_MANIFESTS = new Set([
-  'package.json',
-  'composer.json',
-  'requirements.txt',
-  'pyproject.toml',
-  '.nvmrc',
-  '.node-version',
-  '.python-version',
-  'runtime.txt',
-  'dockerfile',
-  'docker-compose.yml',
-  'docker-compose.yaml',
-  'compose.yml',
-  'compose.yaml'
-])
-
-const MAX_MANIFEST_BYTES = 64 * 1024
 
 export interface DetectStackResponse {
   stack: DetectedStack
@@ -47,28 +27,6 @@ export interface DetectStackResponse {
     hasWebhookSecret: boolean
   }
 }
-
-const readStreamBounded = (stream: Readable, maxBytes: number): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let total = 0
-
-    stream.on('data', (chunk: Buffer | string) => {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      if (total + buf.length > maxBytes) {
-        const remaining = maxBytes - total
-        if (remaining > 0) chunks.push(buf.subarray(0, remaining))
-        total = maxBytes
-        stream.destroy()
-        resolve(Buffer.concat(chunks).toString('utf8'))
-        return
-      }
-      chunks.push(buf)
-      total += buf.length
-    })
-    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-    stream.on('error', (err) => reject(err))
-  })
 
 class GeneratorService {
   static async detect(userId: string, body: DetectStackBody): Promise<DetectStackResponse> {
@@ -94,15 +52,16 @@ class GeneratorService {
     const candidateDirs = [`${baseDeploy}/current`, `${baseDeploy}/repo`, baseDeploy]
 
     let chosenDir: string | null = null
-    let entryNames: string[] = []
+    let scannedFiles: string[] = []
+    let contents: Record<string, string> = {}
 
     for (const candidate of candidateDirs) {
       try {
-        const listed = await SftpService.list(host, candidate)
-        const nonDotEntries = listed.entries.filter((e) => e.name !== '.' && e.name !== '..')
-        if (nonDotEntries.length > 0) {
+        const collected = await collectRemoteStackManifests(host, candidate)
+        if (collected.files.length > 0) {
           chosenDir = candidate
-          entryNames = nonDotEntries.map((e) => e.name)
+          scannedFiles = collected.files
+          contents = collected.contents
           break
         }
       } catch {
@@ -110,25 +69,8 @@ class GeneratorService {
       }
     }
 
-    const contents: Record<string, string> = {}
-    if (chosenDir) {
-      for (const fileName of entryNames) {
-        if (!SFTP_READABLE_MANIFESTS.has(fileName.toLowerCase())) continue
-        try {
-          const { stream, size } = await SftpService.openReadStream(host, `${chosenDir}/${fileName}`)
-          if (size > MAX_MANIFEST_BYTES * 4) {
-            stream.destroy()
-            continue
-          }
-          contents[fileName] = await readStreamBounded(stream, MAX_MANIFEST_BYTES)
-        } catch {
-          // Ignore unreadable individual manifest files and continue detection.
-        }
-      }
-    }
-
     const stack = detectStack({
-      files: entryNames,
+      files: scannedFiles,
       contents
     })
 

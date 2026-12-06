@@ -481,12 +481,16 @@ class DeployRunner {
       log('shared', `Linked shared/.env (${Object.keys(envVars).length} keys) and shared/uploads\n`)
       await this.markStep(deployment.id, sharedStep, DeploymentStepStatus.SUCCESS, 0, sharedDuration)
 
-      const sourceEnvSnippet = `set -a; [ -f ${shellQuote(sharedEnvPath)} ] && . ${shellQuote(sharedEnvPath)}; set +a`
+      const nodePkgPathSnippet = [
+        'export PATH="$HOME/.local/bin:$PATH"',
+        'if ! command -v pnpm >/dev/null 2>&1 && command -v corepack >/dev/null 2>&1; then mkdir -p "$HOME/.local/bin" && corepack enable --install-directory "$HOME/.local/bin" >/dev/null 2>&1 || true; fi'
+      ].join('; ')
+      const sourceEnvSnippet = `${nodePkgPathSnippet}; set -a; [ -f ${shellQuote(sharedEnvPath)} ] && . ${shellQuote(sharedEnvPath)}; set +a`
 
-      // 3. Install
+      // 3. Install (force NODE_ENV=development + HUSKY=0 during install so TypeScript/Vite/NestJS devDependencies install cleanly)
       await runShellStep(
         'install',
-        `set -e; cd ${qReleaseDir}; ${sourceEnvSnippet}; ${project.installCommand}`,
+        `set -e; cd ${qReleaseDir}; ${sourceEnvSnippet}; export CI=true HUSKY=0 NODE_ENV=development; ${project.installCommand}`,
         project.installCommand
       )
 

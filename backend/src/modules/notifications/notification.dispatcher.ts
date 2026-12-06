@@ -17,7 +17,7 @@ import type { NotificationChannel } from '@entities/notification-channel.entity'
 import { decryptChannelConfig } from './notification.mapper'
 
 export interface NotificationPayload {
-  event: 'alert.firing' | 'alert.resolved' | 'channel.test'
+  event: 'alert.firing' | 'alert.resolved' | 'channel.test' | 'workflow.completed' | 'workflow.failed'
   timestamp: string
   title: string
   summary: string

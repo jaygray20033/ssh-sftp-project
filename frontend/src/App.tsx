@@ -20,6 +20,8 @@ import HostsPage from './pages/hosts'
 import HostDetailPage from './pages/hosts/detail'
 import ProjectsPage from './pages/projects'
 import ProjectDetailPage from './pages/projects/detail'
+import WorkflowsPage from './pages/workflows'
+import WorkflowDetailPage from './pages/workflows/detail'
 import GeneratorPage from './pages/generator'
 import TerminalPage from './pages/terminal'
 import FilesPage from './pages/files'
@@ -123,6 +125,26 @@ function App() {
             <ProtectedRoute>
               <AppLayout>
                 <ProjectDetailPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/workflows'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <WorkflowsPage />
+              </AppLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path='/workflows/:workflowId'
+          element={
+            <ProtectedRoute>
+              <AppLayout>
+                <WorkflowDetailPage />
               </AppLayout>
             </ProtectedRoute>
           }

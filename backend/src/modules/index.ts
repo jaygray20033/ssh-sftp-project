@@ -21,6 +21,7 @@ import SnippetRoute from '@modules/snippets/snippet.route'
 import TerminalRoute from '@modules/terminal/terminal.route'
 import UserRoute from '@modules/user/user.route'
 import GitHubWebhookRoute from '@modules/webhooks/github-webhook.route'
+import WorkflowRoute from '@modules/workflows/workflow.route'
 
 const router = Router()
 
@@ -34,6 +35,7 @@ router.use('/audit-logs', ...authAndRole, AuditRoute)
 router.use('/hosts', ...authAndRole, HostRoute)
 router.use('/projects', ...authAndRole, ProjectRoute)
 router.use('/deployments', ...authAndRole, DeploymentRoute)
+router.use('/workflows', ...authAndRole, WorkflowRoute)
 router.use('/generator', ...authAndRole, GeneratorRoute)
 router.use('/metrics', ...authAndRole, MetricsRoute)
 router.use('/alert-rules', ...authAndRole, AlertRuleRoute)

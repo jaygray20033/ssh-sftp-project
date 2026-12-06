@@ -19,6 +19,7 @@ import './schemas/log.schema'
 import './schemas/deploy.schema'
 import './schemas/generator.schema'
 import './schemas/extensions.schema'
+import './schemas/workflow.schema'
 
 export function buildOpenAPIDocument() {
   const generator = new OpenApiGeneratorV3(registry.definitions)

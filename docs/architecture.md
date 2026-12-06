@@ -17,7 +17,7 @@
 - Chỉ `web` mở cổng ra ngoài; `api` và `db` nằm trong mạng nội bộ của compose.
 - Backend được tổ chức theo module (`route → controller → service → repository`), xem `backend/src/modules/`
   (hiện có: `auth`, `user`, `hosts`, `health`, `sessions` (nhật ký + ghi phiên), `snippets`, `sftp`,
-  `terminal`, `plugins`, `metrics` (collector + API M03), `alerts` (luật + sự kiện M05), `notifications` (kênh Telegram/Webhook/Email M06), `system` (xem process/service/container M08), `log-stream` (live log WS M09), `http-monitors` (website & SSL M10), `prometheus` (Prometheus `/metrics` M11), `projects` + `deployments` + `webhooks` (triển khai web D01–D09), `generator` (nhận diện stack, sinh CI/CD, GitHub PR & BYOK AI C01–C08), `audit` (vai trò & nhật ký audit X02), `nginx` (Nginx & Certbot X03), `cron` (crontab X04), `provision` (khởi tạo server X05)).
+  `terminal`, `plugins`, `metrics` (collector + API M03), `alerts` (luật + sự kiện M05), `notifications` (kênh Telegram/Webhook/Email M06), `system` (xem process/service/container M08), `log-stream` (live log WS M09), `http-monitors` (website & SSL M10), `prometheus` (Prometheus `/metrics` M11), `projects` + `deployments` + `webhooks` (triển khai web D01–D09), `generator` (nhận diện stack, sinh CI/CD, GitHub PR & BYOK AI C01–C08), `workflows` (tự động hoá trọn gói A→Z: Git/ZIP → nhận diện stack → sinh CI/CD → deploy release → Nginx/SSL → giám sát & cảnh báo), `audit` (vai trò & nhật ký audit X02), `nginx` (Nginx & Certbot X03), `cron` (crontab X04), `provision` (khởi tạo server X05)).
 - Frontend theo trang (`index.tsx`, `store.ts` cho state UI, `hooks.ts` cho TanStack Query).
 
 ## Luồng terminal (task B05–B06, F04)
@@ -76,6 +76,24 @@
         ▼
  DeployLogHub phát trực tiếp các bước & log (WS /api/v1/deployments/:id/logs?ticket=..., có replay bộ đệm)
  và lưu logExcerpt ≤ 200 KB (cắt đầu giữ đuôi) vào bảng deployments.
+```
+
+## Luồng Workflow Automation trọn gói (`/workflows`)
+
+```text
+ Nguồn dự án: (A) Git Repo URL + Branch  HOẶC  (B) Tải file .zip / chọn cả thư mục local (JSZip loại bỏ node_modules/.git/.env)
+        │  khoá theo workflowId (409 nếu đang chạy)
+        ▼
+ WorkflowOrchestrator (8 bước tuần tự, lưu trạng thái từng bước vào automation_workflow_runs)
+        ├── 1. source_prepare: clone nông Git HOẶC tải .zip qua SFTP (kiểm tra magic bytes PK + chống Zip Slip `..`),
+        │      commit vào Git cục bộ `file://<deployPath>/source-repo` để dùng chung cơ chế releases + rollback
+        ├── 2. provision_check: (tuỳ chọn) cài đặt gói nền / Docker / Nginx qua ProvisionService
+        ├── 3. detect_stack: đọc manifest qua SFTP → detectStack() → suy ra preset, cổng, lệnh build/start → tạo/đồng bộ Project
+        ├── 4. generate_cicd: render bộ workflow CI/CD + Dockerfile + Compose + Nginx + PM2 đã kiểm định (+ mở PR GitHub tuỳ chọn)
+        ├── 5. deploy_release: gọi DeployRunner phát hành vào releases/<timestamp>, stream log trực tiếp qua WebSocket
+        ├── 6. configure_nginx: (tuỳ chọn) sinh cấu hình reverse proxy / SPA static + `nginx -t` tự khôi phục + cấp SSL Certbot
+        ├── 7. setup_monitoring: tự gắn HttpMonitor (HTTP + hạn SSL) và 4 AlertRule tài nguyên máy chủ (CPU, RAM, Disk, Host Down)
+        └── 8. notify_summary: bắn thông báo hoàn tất/lỗi qua Telegram / Webhook HMAC / Email + ghi nhật ký audit_logs
 ```
 
 ## English summary

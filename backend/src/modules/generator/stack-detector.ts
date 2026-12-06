@@ -24,11 +24,16 @@ export interface DetectedStack {
   hasDockerCompose: boolean
   hasTypeScript: boolean
   detectedFrom: string[]
+  composeFilePath?: string | null
+  buildImagesScript?: string | null
+  isMonorepo?: boolean
+  frontendDistDir?: string | null
 }
 
 interface ParsedPackageJson {
   name?: string
   packageManager?: string
+  workspaces?: string[] | { packages?: string[] }
   engines?: { node?: string }
   volta?: { node?: string }
   scripts?: Record<string, string>
@@ -164,23 +169,45 @@ export function detectStack(input: StackDetectorInput): DetectedStack {
   const hasFileNamed = (...names: string[]): boolean => names.some((n) => lowerBaseNames.has(n.toLowerCase()))
 
   const dockerfileEntry = findContent(safeContents, ['dockerfile', 'dockerfile.prod', 'dockerfile.production'])
-  const composeEntry = findContent(safeContents, [
+  const composeCandidates = [
+    'docker-compose.prod.yml',
+    'docker-compose.production.yml',
+    'infra/docker-compose.prod.yml',
+    'infra/docker-compose.production.yml',
     'docker-compose.yml',
     'docker-compose.yaml',
     'compose.yml',
-    'compose.yaml'
-  ])
+    'compose.yaml',
+    'infra/docker-compose.yml',
+    'infra/docker-compose.yaml',
+    'infra/compose.yml',
+    'infra/compose.yaml'
+  ]
+  const composeEntry = findContent(safeContents, composeCandidates)
+  const composePathFromFiles =
+    composeEntry?.key ??
+    [...allPaths].find((p) =>
+      [
+        'docker-compose.prod.yml',
+        'docker-compose.production.yml',
+        'docker-compose.yml',
+        'docker-compose.yaml',
+        'compose.yml',
+        'compose.yaml'
+      ].includes(baseNameLower(p))
+    ) ??
+    null
+  const buildImagesScript = [...allPaths].find((p) => /(?:^|\/)build-images\.sh$/i.test(p)) ?? null
 
   const hasDocker = Boolean(dockerfileEntry || hasFileNamed('dockerfile', 'dockerfile.prod', 'dockerfile.production'))
-  const hasDockerCompose = Boolean(
-    composeEntry || hasFileNamed('docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml')
-  )
+  const hasDockerCompose = Boolean(composeEntry || composePathFromFiles)
 
   if (dockerfileEntry) detectedFrom.add(dockerfileEntry.key)
   else if (hasDocker) detectedFrom.add('Dockerfile')
 
   if (composeEntry) detectedFrom.add(composeEntry.key)
-  else if (hasDockerCompose) detectedFrom.add('docker-compose.yml')
+  else if (composePathFromFiles) detectedFrom.add(composePathFromFiles)
+  if (buildImagesScript) detectedFrom.add(buildImagesScript)
 
   const pkgEntry = findContent(safeContents, ['package.json'])
   const composerEntry = findContent(safeContents, ['composer.json'])
@@ -300,15 +327,49 @@ export function detectStack(input: StackDetectorInput): DetectedStack {
       }
     }
 
-    const allDeps = { ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) }
+    const rootDeps = { ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) }
     const scripts = pkg?.scripts ?? {}
+
+    // Inspect nested workspace package.json files (e.g. apps/api/package.json, apps/web/package.json)
+    const nestedPackages: Array<{ dir: string; key: string; pkg: ParsedPackageJson }> = []
+    if (safeContents) {
+      for (const [rawKey, rawVal] of Object.entries(safeContents)) {
+        const norm = normalizePath(rawKey)
+        if (norm.toLowerCase() === 'package.json' || baseNameLower(norm) !== 'package.json') continue
+        const parsedSub = safeParseJson<ParsedPackageJson>(rawVal)
+        if (!parsedSub) continue
+        const slashIdx = norm.lastIndexOf('/')
+        const dir = slashIdx > 0 ? norm.slice(0, slashIdx) : ''
+        if (dir) {
+          nestedPackages.push({ dir, key: norm, pkg: parsedSub })
+        }
+      }
+    }
+
+    const isMonorepo = Boolean(
+      hasFileNamed('pnpm-workspace.yaml', 'turbo.json', 'nx.json', 'lerna.json') ||
+      pkg?.workspaces ||
+      nestedPackages.length > 0
+    )
+    if (hasFileNamed('pnpm-workspace.yaml')) detectedFrom.add('pnpm-workspace.yaml')
+
+    const allDeps: Record<string, string> = { ...rootDeps }
+    let frontendDistDir: string | null = null
+    for (const sub of nestedPackages) {
+      const subDeps = { ...(sub.pkg.dependencies ?? {}), ...(sub.pkg.devDependencies ?? {}) }
+      Object.assign(allDeps, subDeps)
+      if (subDeps.vite && (subDeps.react || subDeps.vue || subDeps.svelte)) {
+        frontendDistDir = `${sub.dir}/dist`
+      }
+    }
 
     const hasTypeScript = Boolean(
       allDeps.typescript ||
-      hasFileNamed('tsconfig.json', 'tsconfig.build.json') ||
+      hasFileNamed('tsconfig.json', 'tsconfig.base.json', 'tsconfig.build.json') ||
       [...allPaths].some((p) => p.endsWith('.ts') || p.endsWith('.tsx'))
     )
     if (hasFileNamed('tsconfig.json')) detectedFrom.add('tsconfig.json')
+    else if (hasFileNamed('tsconfig.base.json')) detectedFrom.add('tsconfig.base.json')
 
     let framework: StackFramework = 'node'
     let appPort = 3000
@@ -322,17 +383,17 @@ export function detectStack(input: StackDetectorInput): DetectedStack {
       framework = 'nestjs'
       appPort = 3000
       buildOutputDir = 'dist'
+    } else if (allDeps.express) {
+      framework = 'express'
+      appPort = 8080
+      buildOutputDir = hasTypeScript ? 'dist' : null
     } else if (
       (allDeps.vite && (allDeps.react || allDeps.vue || allDeps.svelte)) ||
       hasFileNamed('vite.config.ts', 'vite.config.js', 'vite.config.mjs')
     ) {
       framework = 'vite-react'
       appPort = 80
-      buildOutputDir = 'dist'
-    } else if (allDeps.express) {
-      framework = 'express'
-      appPort = 8080
-      buildOutputDir = hasTypeScript ? 'dist' : null
+      buildOutputDir = frontendDistDir ?? 'dist'
     }
 
     const installCommand =
@@ -355,11 +416,35 @@ export function detectStack(input: StackDetectorInput): DetectedStack {
 
     const lintCommand = scripts.lint ? runScriptCmd(packageManager, 'lint') : null
 
+    // Find server sub-package in monorepo when root package.json has no start script
+    const serverSubPkg = nestedPackages.find((sub) => {
+      const s = sub.pkg.scripts ?? {}
+      const d = { ...(sub.pkg.dependencies ?? {}), ...(sub.pkg.devDependencies ?? {}) }
+      return Boolean(
+        (s['start:prod'] || s.start) &&
+        (d['@nestjs/core'] || d.express || d.fastify || d.next || /(?:^|\/)(?:api|server|backend)$/i.test(sub.dir))
+      )
+    })
+    if (serverSubPkg) {
+      detectedFrom.add(serverSubPkg.key)
+      buildOutputDir = `${serverSubPkg.dir}/dist`
+    }
+
     let startCommand: string | null
     if (scripts['start:prod']) {
       startCommand = runScriptCmd(packageManager, 'start:prod')
     } else if (scripts.start) {
       startCommand = runScriptCmd(packageManager, 'start')
+    } else if (serverSubPkg) {
+      const subStart = serverSubPkg.pkg.scripts?.['start:prod'] ?? serverSubPkg.pkg.scripts?.start ?? ''
+      const directNodeMatch = /^node\s+([^\s;&|]+)$/.exec(subStart.trim())
+      if (directNodeMatch) {
+        startCommand = `node ${serverSubPkg.dir}/${directNodeMatch[1].replace(/^\.\//, '')}`
+      } else if (packageManager === 'pnpm' && serverSubPkg.pkg.name) {
+        startCommand = `pnpm --filter ${serverSubPkg.pkg.name} start`
+      } else {
+        startCommand = `cd ${serverSubPkg.dir} && ${runScriptCmd(packageManager, 'start')}`
+      }
     } else if (framework === 'vite-react') {
       startCommand = null // Served statically via Nginx
     } else if (framework === 'nextjs') {
@@ -388,7 +473,11 @@ export function detectStack(input: StackDetectorInput): DetectedStack {
       hasDocker,
       hasDockerCompose,
       hasTypeScript,
-      detectedFrom: [...detectedFrom]
+      detectedFrom: [...detectedFrom],
+      composeFilePath: composePathFromFiles,
+      buildImagesScript,
+      isMonorepo,
+      frontendDistDir
     }
   }
 

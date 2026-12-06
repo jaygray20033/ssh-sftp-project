@@ -170,6 +170,54 @@ describe('detectStack (C01)', () => {
     expect(result.appPort).toBe(80)
   })
 
+  it('detects pnpm fullstack monorepo (apps/api NestJS + apps/web Vite + nested infra/docker-compose.prod.yml)', () => {
+    const result = detectStack({
+      files: [
+        'package.json',
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'tsconfig.base.json',
+        'apps/api/package.json',
+        'apps/api/Dockerfile',
+        'apps/web/package.json',
+        'apps/web/Dockerfile',
+        'infra/docker-compose.prod.yml',
+        'infra/scripts/build-images.sh'
+      ],
+      contents: {
+        'package.json': JSON.stringify({
+          name: 'cvc',
+          private: true,
+          packageManager: 'pnpm@10.12.4',
+          engines: { node: '>=22' },
+          scripts: { build: 'pnpm -r build', test: 'pnpm -r test' }
+        }),
+        'apps/api/package.json': JSON.stringify({
+          name: 'api',
+          scripts: { build: 'prisma generate && nest build', start: 'node dist/main.js' },
+          dependencies: { '@nestjs/core': '^10.4.15', '@prisma/client': '^5.22.0' }
+        }),
+        'apps/web/package.json': JSON.stringify({
+          name: 'web',
+          scripts: { build: 'vite build' },
+          dependencies: { react: '^18.3.1' },
+          devDependencies: { vite: '^5.4.11' }
+        })
+      }
+    })
+
+    expect(result.framework).toBe('nestjs')
+    expect(result.packageManager).toBe('pnpm')
+    expect(result.nodeVersion).toBe('22')
+    expect(result.isMonorepo).toBe(true)
+    expect(result.hasDocker).toBe(true)
+    expect(result.hasDockerCompose).toBe(true)
+    expect(result.composeFilePath).toBe('infra/docker-compose.prod.yml')
+    expect(result.buildImagesScript).toBe('infra/scripts/build-images.sh')
+    expect(result.startCommand).toBe('node apps/api/dist/main.js')
+    expect(result.frontendDistDir).toBe('apps/web/dist')
+  })
+
   it('returns unknown safely without throwing on strange files or corrupted JSON', () => {
     const result = detectStack({
       files: ['README.txt', 'Makefile', 'package.json'],
