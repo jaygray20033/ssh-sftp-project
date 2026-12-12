@@ -11,7 +11,7 @@ const router = Router()
 
 router.get('/:id/sftp/list', validateQuery(SftpPathQuerySchema), SftpController.list)
 router.get('/:id/sftp/download', validateQuery(SftpPathQuerySchema), SftpController.download)
-router.post('/:id/sftp/upload', sftpUploadMiddleware, validateQuery(SftpPathQuerySchema), SftpController.upload)
+router.post('/:id/sftp/upload', validateQuery(SftpPathQuerySchema), sftpUploadMiddleware, SftpController.upload)
 router.patch('/:id/sftp/rename', validateBody(RenameSftpBodySchema), SftpController.rename)
 router.delete('/:id/sftp', validateQuery(DeleteSftpQuerySchema), SftpController.remove)
 router.post('/:id/sftp/mkdir', validateBody(MkdirSftpBodySchema), SftpController.mkdir)

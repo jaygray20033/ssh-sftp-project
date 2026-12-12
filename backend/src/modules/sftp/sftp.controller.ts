@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { Request, Response, NextFunction } from 'express'
 
 import { BadRequestError } from '@common/errors'
@@ -5,6 +7,7 @@ import { BadRequestError } from '@common/errors'
 import HostService from '@modules/hosts/host.service'
 
 import { RenameSftpBodySchema, MkdirSftpBodySchema, SftpPathQuerySchema, DeleteSftpQuerySchema } from './dto'
+import { assertAllowedFilename } from './sftp-path'
 import SftpService from './sftp.service'
 
 // SFTP paths are relative to the SSH user's home; "." means home.
@@ -46,18 +49,20 @@ class SftpController {
   }
 
   static async upload(req: Request, res: Response) {
-    const { path } = SftpPathQuerySchema.parse(req.query)
+    const { path: remoteDir } = SftpPathQuerySchema.parse(req.query)
     const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
     const file = req.file!
+    const fileName = path.posix.basename(file.originalname)
 
     // Path is a directory: the file keeps its own name inside it.
-    const target = path === '.' ? file.originalname : `${path}/${file.originalname}`
+    const target = remoteDir === '.' ? fileName : `${remoteDir}/${fileName}`
     await SftpService.upload(host, file.path, target)
     return res.ok({ path: target }, { message: 'File uploaded successfully' })
   }
 
   static async rename(req: Request, res: Response) {
     const { from, to } = RenameSftpBodySchema.parse(req.body)
+    assertAllowedFilename(to)
     const host = await SftpController.getTrustedHost(req.params.id as string, req.user!.id)
     await SftpService.rename(host, home(from), home(to))
     return res.ok(null, { message: 'Renamed successfully' })

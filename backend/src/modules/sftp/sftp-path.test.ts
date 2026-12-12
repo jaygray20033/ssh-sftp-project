@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { BadRequestError } from '@common/errors'
 
-import { basename, normalizeSftpPath } from './sftp-path'
+import { assertAllowedFilename, basename, getBlockedExtension, normalizeSftpPath } from './sftp-path'
 
 describe('normalizeSftpPath', () => {
   it('treats empty as the home directory', () => {
@@ -52,5 +52,26 @@ describe('basename', () => {
     expect(basename('docs/file.txt')).toBe('file.txt')
     expect(basename('docs')).toBe('docs')
     expect(basename('.')).toBe('.')
+  })
+})
+
+describe('assertAllowedFilename / getBlockedExtension', () => {
+  it('blocks common Windows and Unix executable extensions case-insensitively', () => {
+    for (const name of ['app.exe', 'SCRIPT.BAT', 'run.sh', 'lib.so', 'tool.ps1', 'pkg.AppImage', 'a/b/c.jar']) {
+      expect(getBlockedExtension(name)).not.toBeNull()
+      expect(() => assertAllowedFilename(name)).toThrow(BadRequestError)
+    }
+  })
+
+  it('blocks trailing dots or spaces used to bypass extension checks', () => {
+    expect(getBlockedExtension('payload.exe.')).toBe('.exe')
+    expect(() => assertAllowedFilename('payload.sh  ')).toThrow(BadRequestError)
+  })
+
+  it('allows non-executable files and extensionless names', () => {
+    for (const name of ['notes.txt', 'archive.tar.gz', 'image.png', 'docs/README.md', 'Makefile', '.env']) {
+      expect(getBlockedExtension(name)).toBeNull()
+      expect(() => assertAllowedFilename(name)).not.toThrow()
+    }
   })
 })

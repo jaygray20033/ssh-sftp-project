@@ -8,6 +8,8 @@ import multer from 'multer'
 import env from '@common/config/env'
 import { BadRequestError } from '@common/errors'
 
+import { assertAllowedFilename } from './sftp-path'
+
 // Uploads land in a temp dir and are streamed to SFTP, then always deleted.
 const uploadDir = path.join(os.tmpdir(), 'shelldeck-upload')
 
@@ -20,7 +22,15 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: env.SFTP_MAX_UPLOAD_MB * 1024 * 1024 }
+  limits: { fileSize: env.SFTP_MAX_UPLOAD_MB * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    try {
+      assertAllowedFilename(file.originalname)
+      cb(null, true)
+    } catch (err) {
+      cb(err as Error)
+    }
+  }
 })
 
 /** Multer wrapper: single file under field name `file`, size errors → 400. */

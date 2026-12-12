@@ -32,3 +32,63 @@ export const basename = (normalized: string): string => {
   const name = path.posix.basename(normalized)
   return name === '' ? '/' : name
 }
+
+export const BLOCKED_EXECUTABLE_EXTENSIONS = new Set([
+  // Windows executables & scripts
+  '.exe',
+  '.bat',
+  '.cmd',
+  '.com',
+  '.msi',
+  '.msp',
+  '.scr',
+  '.pif',
+  '.vbs',
+  '.vbe',
+  '.wsf',
+  '.wsh',
+  '.ps1',
+  '.psm1',
+  '.psd1',
+  '.hta',
+  '.cpl',
+  '.dll',
+  '.sys',
+  '.drv',
+  // Unix / Linux / macOS executables & scripts
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.ksh',
+  '.csh',
+  '.elf',
+  '.bin',
+  '.run',
+  '.appimage',
+  '.deb',
+  '.rpm',
+  '.so',
+  '.dylib',
+  '.app',
+  '.dmg',
+  '.pkg',
+  // Java archive
+  '.jar'
+])
+
+/** Returns the blocked extension (e.g. ".exe") if the filename/path is executable, otherwise null. */
+export const getBlockedExtension = (filenameOrPath: string): string | null => {
+  const name = basename(filenameOrPath.trim())
+  // Strip trailing dots/spaces so "payload.exe." or "payload.exe " cannot bypass the check.
+  const cleaned = name.replace(/[.\s]+$/, '')
+  const ext = path.posix.extname(cleaned).toLowerCase()
+  return ext && BLOCKED_EXECUTABLE_EXTENSIONS.has(ext) ? ext : null
+}
+
+/** Rejects filenames or target paths whose extension is in BLOCKED_EXECUTABLE_EXTENSIONS. */
+export const assertAllowedFilename = (filenameOrPath: string): void => {
+  const blocked = getBlockedExtension(filenameOrPath)
+  if (blocked) {
+    throw new BadRequestError(`Executable file extension "${blocked}" is not allowed`)
+  }
+}

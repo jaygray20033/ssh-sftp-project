@@ -1,1 +1,1 @@
-export { normalizeSftpPath, basename } from './sftp-path'
+export { normalizeSftpPath, basename, getBlockedExtension, assertAllowedFilename } from './sftp-path'
